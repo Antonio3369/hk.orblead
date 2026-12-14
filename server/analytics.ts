@@ -11,6 +11,12 @@ import { listTigerTeamSales, type TigerTeamSalesRow } from "./tigerTeam.js";
 import { batchSalesTotalsForMonthYm } from "./salesMonthBatch.js";
 import { getCachedAdminDashboardCharts } from "./statsCache.js";
 import {
+  querySummaryDailyMap,
+  querySummaryTotalsForDayRange,
+  querySummaryTotalsForHalfOpenDays,
+  SUMMARY_TABLE,
+} from "./txnDailySummary.js";
+import {
   getMerchantInsightStatus,
   parseUnreadAlertPeriods,
   type MerchantInsightStatus,
@@ -569,20 +575,26 @@ export function listMerchantsForUser(
   const lastMonthDays = daysInPreviousCalendarMonth();
   const access = merchantListAccessClause(role, userId);
 
+  const joinStartDay = joinStart.slice(0, 10);
+  const joinEndDayExclusive = joinEndExclusive.slice(0, 10);
+
   const amountCase = (start: string, endExclusive: string) =>
-    `CASE WHEN t.txn_time >= '${start}' AND t.txn_time < '${endExclusive}' THEN t.amount ELSE 0 END`;
+    `CASE WHEN s.day >= '${start.slice(0, 10)}' AND s.day < '${endExclusive.slice(0, 10)}' THEN s.amount ELSE 0 END`;
   const cardCase = (start: string, endExclusive: string) =>
-    `CASE WHEN t.txn_time >= '${start}' AND t.txn_time < '${endExclusive}' AND t.payment_channel = 'card' THEN t.amount ELSE 0 END`;
+    `CASE WHEN s.day >= '${start.slice(0, 10)}' AND s.day < '${endExclusive.slice(0, 10)}' THEN s.card_amount ELSE 0 END`;
   const scanCase = (start: string, endExclusive: string) =>
-    `CASE WHEN t.txn_time >= '${start}' AND t.txn_time < '${endExclusive}' AND t.payment_channel = 'scan' THEN t.amount ELSE 0 END`;
+    `CASE WHEN s.day >= '${start.slice(0, 10)}' AND s.day < '${endExclusive.slice(0, 10)}' THEN s.scan_amount ELSE 0 END`;
+  const mtdAmountCase = `CASE WHEN s.day >= '${mtd.start}' AND s.day <= '${mtd.end}' THEN s.amount ELSE 0 END`;
+  const mtdCardCase = `CASE WHEN s.day >= '${mtd.start}' AND s.day <= '${mtd.end}' THEN s.card_amount ELSE 0 END`;
+  const mtdScanCase = `CASE WHEN s.day >= '${mtd.start}' AND s.day <= '${mtd.end}' THEN s.scan_amount ELSE 0 END`;
 
   const sql = `
     SELECT m.id, m.name, m.merchant_code as merchantCode, m.sales_user_id as salesUserId,
       m.sales_name as salesName,
       COALESCE(SUM(${amountCase(insightLastRange.start, insightLastRange.endExclusive)}), 0) as lastMonthAmount,
-      COALESCE(SUM(${amountCase(mtd.start, mtdEndExclusive)}), 0) as mtdAmount,
-      COALESCE(SUM(${cardCase(mtd.start, mtdEndExclusive)}), 0) as mtdCardAmount,
-      COALESCE(SUM(${scanCase(mtd.start, mtdEndExclusive)}), 0) as mtdScanAmount,
+      COALESCE(SUM(${mtdAmountCase}), 0) as mtdAmount,
+      COALESCE(SUM(${mtdCardCase}), 0) as mtdCardAmount,
+      COALESCE(SUM(${mtdScanCase}), 0) as mtdScanAmount,
       COALESCE(SUM(${amountCase(viewRange.start, viewRange.endExclusive)}), 0) as viewMonthAmountRaw,
       COALESCE(SUM(${amountCase(viewPrevRange.start, viewPrevRange.endExclusive)}), 0) as viewPrevMonthAmountRaw,
       l.card_limit as cardLimit,
@@ -597,15 +609,15 @@ export function listMerchantsForUser(
         WHERE a.merchant_id = m.id AND a.acknowledged = 0 AND a.period IN ('week', 'month')
       ) as unreadAlertPeriodsRaw
     FROM merchants m
-    LEFT JOIN transactions t ON t.merchant_id = m.id
-      AND t.txn_time >= ? AND t.txn_time < ?
+    LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+      AND s.day >= ? AND s.day < ?
     LEFT JOIN merchant_channel_limits l ON l.merchant_code = m.merchant_code
       AND m.merchant_code IS NOT NULL AND TRIM(m.merchant_code) != ''
     ${access.where}
     GROUP BY m.id
     ORDER BY viewMonthAmountRaw DESC, m.name ASC`;
 
-  const params = [joinStart, joinEndExclusive, ...access.params];
+  const params = [joinStartDay, joinEndDayExclusive, ...access.params];
 
   const rows = db.prepare(sql).all(...params) as unknown as Array<
     Omit<
@@ -834,21 +846,6 @@ export interface MonthStat {
   weeks: WeekStat[];
 }
 
-function monthWhereClause(
-  role: string,
-  userId: number,
-  year: number,
-  month: number
-): { fromWhere: string; params: Array<string | number> } {
-  const access = transactionAccessClause(role, userId);
-  const ym = `${year}-${String(month).padStart(2, "0")}`;
-  const { start, endExclusive } = monthYmToHalfOpenRange(ym);
-  return {
-    fromWhere: `FROM transactions t JOIN merchants m ON m.id = t.merchant_id WHERE t.txn_time >= ? AND t.txn_time < ? ${access.clause}`,
-    params: [start, endExclusive, ...access.params],
-  };
-}
-
 function queryDateRange(
   userId: number,
   role: string,
@@ -856,24 +853,7 @@ function queryDateRange(
   endInclusive: string
 ): { totalAmount: number; txnCount: number; merchantCount: number } {
   const access = transactionAccessClause(role, userId);
-  const sql = `SELECT COALESCE(SUM(t.amount), 0) as totalAmount, COUNT(t.id) as txnCount,
-         COUNT(DISTINCT m.id) as merchantCount
-         FROM transactions t JOIN merchants m ON m.id = t.merchant_id
-         WHERE substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? ${access.clause}`;
-
-  const row = db
-    .prepare(sql)
-    .get(startInclusive, endInclusive, ...access.params) as {
-    totalAmount: number;
-    txnCount: number;
-    merchantCount: number;
-  };
-
-  return {
-    totalAmount: Math.round(row.totalAmount * 100) / 100,
-    txnCount: row.txnCount,
-    merchantCount: row.merchantCount,
-  };
+  return querySummaryTotalsForDayRange(startInclusive, endInclusive, access.clause, access.params);
 }
 
 /** 按日汇总，避免日交叉图逐日查询（原 60 次 → 2 次） */
@@ -884,25 +864,7 @@ function queryDailyTotalsMap(
   endInclusive: string
 ): Map<string, { totalAmount: number; txnCount: number }> {
   const access = transactionAccessClause(role, userId);
-  const sql = `SELECT substr(t.txn_time, 1, 10) as day,
-         COALESCE(SUM(t.amount), 0) as totalAmount,
-         COUNT(t.id) as txnCount
-         FROM transactions t JOIN merchants m ON m.id = t.merchant_id
-         WHERE substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? ${access.clause}
-         GROUP BY day`;
-  const rows = db.prepare(sql).all(startInclusive, endInclusive, ...access.params) as Array<{
-    day: string;
-    totalAmount: number;
-    txnCount: number;
-  }>;
-  const map = new Map<string, { totalAmount: number; txnCount: number }>();
-  for (const row of rows) {
-    map.set(row.day, {
-      totalAmount: Math.round(row.totalAmount * 100) / 100,
-      txnCount: row.txnCount,
-    });
-  }
-  return map;
+  return querySummaryDailyMap(startInclusive, endInclusive, access.clause, access.params);
 }
 
 export function countMerchantsForUser(userId: number, role: string): number {
@@ -931,18 +893,10 @@ function queryCalendarMonth(
     return queryDateRange(userId, role, range.start, range.end);
   }
 
-  const monthAccess = monthWhereClause(role, userId, year, month);
-  const sql = `SELECT COALESCE(SUM(t.amount), 0) as totalAmount, COUNT(t.id) as txnCount,
-    COUNT(DISTINCT m.id) as merchantCount ${monthAccess.fromWhere}`;
-  const row = db
-    .prepare(sql)
-    .get(...monthAccess.params) as { totalAmount: number; txnCount: number; merchantCount: number };
-
-  return {
-    totalAmount: Math.round(row.totalAmount * 100) / 100,
-    txnCount: row.txnCount,
-    merchantCount: row.merchantCount,
-  };
+  const ym = `${year}-${String(month).padStart(2, "0")}`;
+  const { start, endExclusive } = monthYmToHalfOpenRange(ym);
+  const access = transactionAccessClause(role, userId);
+  return querySummaryTotalsForHalfOpenDays(start, endExclusive, access.clause, access.params);
 }
 
 export interface WeekStat {
@@ -994,18 +948,17 @@ export function getMonthWeekBreakdown(
       }
 
       const access = transactionAccessClause(role, userId);
-      const sql = `SELECT COALESCE(SUM(t.amount), 0) as totalAmount, COUNT(t.id) as txnCount
-           FROM transactions t JOIN merchants m ON m.id = t.merchant_id
-           WHERE substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) < ? ${access.clause}`;
-
-      const row = db
-        .prepare(sql)
-        .get(start, effectiveEnd, ...access.params) as { totalAmount: number; txnCount: number };
+      const totals = querySummaryTotalsForHalfOpenDays(
+        start,
+        effectiveEnd,
+        access.clause,
+        access.params
+      );
 
       return {
         label,
-        totalAmount: Math.round(row.totalAmount * 100) / 100,
-        txnCount: row.txnCount,
+        totalAmount: totals.totalAmount,
+        txnCount: totals.txnCount,
       };
     })
     .filter((w): w is WeekStat => w !== null);

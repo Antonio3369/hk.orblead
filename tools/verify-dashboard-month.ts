@@ -41,8 +41,8 @@ function explainMerchantMonthQuery(viewYm: string): string {
   const sql = `EXPLAIN QUERY PLAN
     SELECT m.id
     FROM merchants m
-    LEFT JOIN transactions t ON t.merchant_id = m.id
-      AND t.txn_time >= ? AND t.txn_time < ?
+    LEFT JOIN merchant_txn_daily_summary s ON s.merchant_id = m.id
+      AND s.day >= ? AND s.day < ?
     ${access}
     GROUP BY m.id`;
 
@@ -56,8 +56,8 @@ function timeMs(fn: () => void): number {
   return Math.round(performance.now() - t0);
 }
 
-/** Legacy unbounded join + strftime month filter (pre-optimization shape). */
-function legacyMerchantListMs(adminId: number): number {
+/** Legacy transaction join (pre-summary shape). */
+function legacyMerchantListMs(_adminId: number): number {
   const ym = defaultListMonthYm();
   return timeMs(() => {
     db.prepare(
@@ -92,7 +92,7 @@ function main() {
   });
 
   const plan = explainMerchantMonthQuery(viewYm);
-  const usesIndex = /idx_txn_merchant_time/i.test(plan);
+  const usesIndex = /idx_merchant_txn_daily/i.test(plan) || /idx_txn_merchant_time/i.test(plan);
 
   console.log(
     JSON.stringify(

@@ -6,6 +6,7 @@ import {
   monthYmToHalfOpenRange,
 } from "./calendarMonth.js";
 import { batchSalesTotalsForRanges } from "./salesMonthBatch.js";
+import { SUMMARY_TABLE } from "./txnDailySummary.js";
 
 interface MonthRef {
   ym: string;
@@ -87,11 +88,11 @@ function sumByCalendarMonth(salesUserId: number, ym: string): { amount: number; 
   const { start, endExclusive } = monthYmToHalfOpenRange(ym);
   const row = db
     .prepare(
-      `SELECT COALESCE(SUM(t.amount), 0) as amount,
-        COUNT(DISTINCT CASE WHEN t.id IS NOT NULL THEN m.id END) as activeMerchants
+      `SELECT COALESCE(SUM(s.amount), 0) as amount,
+        COUNT(DISTINCT CASE WHEN s.txn_count > 0 THEN m.id END) as activeMerchants
        FROM merchants m
-       LEFT JOIN transactions t ON t.merchant_id = m.id
-         AND t.txn_time >= ? AND t.txn_time < ?
+       LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+         AND s.day >= ? AND s.day < ?
        WHERE m.sales_user_id = ?`
     )
     .get(start, endExclusive, salesUserId) as { amount: number; activeMerchants: number };
@@ -106,17 +107,16 @@ function sumByDateRange(
   start: string,
   end: string
 ): { amount: number; activeMerchants: number } {
-  const endExclusive = dayAfterYmd(end);
   const row = db
     .prepare(
-      `SELECT COALESCE(SUM(t.amount), 0) as amount,
-        COUNT(DISTINCT CASE WHEN t.id IS NOT NULL THEN m.id END) as activeMerchants
+      `SELECT COALESCE(SUM(s.amount), 0) as amount,
+        COUNT(DISTINCT CASE WHEN s.txn_count > 0 THEN m.id END) as activeMerchants
        FROM merchants m
-       LEFT JOIN transactions t ON t.merchant_id = m.id
-         AND t.txn_time >= ? AND t.txn_time < ?
+       LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+         AND s.day >= ? AND s.day <= ?
        WHERE m.sales_user_id = ?`
     )
-    .get(start, endExclusive, salesUserId) as { amount: number; activeMerchants: number };
+    .get(start, end, salesUserId) as { amount: number; activeMerchants: number };
   return {
     amount: Math.round(row.amount * 100) / 100,
     activeMerchants: row.activeMerchants,

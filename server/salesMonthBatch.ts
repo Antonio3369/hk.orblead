@@ -4,6 +4,7 @@ import {
   inclusiveRangeToHalfOpen,
   monthYmToHalfOpenRange,
 } from "./calendarMonth.js";
+import { SUMMARY_TABLE } from "./txnDailySummary.js";
 
 export interface SalesMonthAggregate {
   amount: number;
@@ -14,26 +15,34 @@ function roundAmount(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
-/** One scan per month: totals and active merchants per sales_user_id. */
+/** One scan per month: totals and active merchants per sales_user_id (from daily summary). */
 export function batchSalesTotalsForMonthYm(
   salesUserIds: number[],
   ym: string
 ): Map<number, SalesMonthAggregate> {
   if (salesUserIds.length === 0) return new Map();
   const { start, endExclusive } = monthYmToHalfOpenRange(ym);
+  return batchSalesTotalsForHalfOpenDays(salesUserIds, start, endExclusive);
+}
+
+function batchSalesTotalsForHalfOpenDays(
+  salesUserIds: number[],
+  startDay: string,
+  endDayExclusive: string
+): Map<number, SalesMonthAggregate> {
   const placeholders = salesUserIds.map(() => "?").join(",");
   const rows = db
     .prepare(
       `SELECT m.sales_user_id as salesUserId,
-        COALESCE(SUM(t.amount), 0) as amount,
-        COUNT(DISTINCT CASE WHEN t.id IS NOT NULL THEN m.id END) as activeMerchantCount
+        COALESCE(SUM(s.amount), 0) as amount,
+        COUNT(DISTINCT CASE WHEN s.txn_count > 0 THEN m.id END) as activeMerchantCount
        FROM merchants m
-       LEFT JOIN transactions t ON t.merchant_id = m.id
-         AND t.txn_time >= ? AND t.txn_time < ?
+       LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+         AND s.day >= ? AND s.day < ?
        WHERE m.sales_user_id IN (${placeholders})
        GROUP BY m.sales_user_id`
     )
-    .all(start, endExclusive, ...salesUserIds) as Array<{
+    .all(startDay, endDayExclusive, ...salesUserIds) as Array<{
     salesUserId: number;
     amount: number;
     activeMerchantCount: number;
@@ -58,20 +67,19 @@ export function batchSalesTotalsForDateRange(
   endInclusive: string
 ): Map<number, SalesMonthAggregate> {
   if (salesUserIds.length === 0) return new Map();
-  const { start, endExclusive } = inclusiveRangeToHalfOpen(startInclusive, endInclusive);
   const placeholders = salesUserIds.map(() => "?").join(",");
   const rows = db
     .prepare(
       `SELECT m.sales_user_id as salesUserId,
-        COALESCE(SUM(t.amount), 0) as amount,
-        COUNT(DISTINCT CASE WHEN t.id IS NOT NULL THEN m.id END) as activeMerchantCount
+        COALESCE(SUM(s.amount), 0) as amount,
+        COUNT(DISTINCT CASE WHEN s.txn_count > 0 THEN m.id END) as activeMerchantCount
        FROM merchants m
-       LEFT JOIN transactions t ON t.merchant_id = m.id
-         AND t.txn_time >= ? AND t.txn_time < ?
+       LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+         AND s.day >= ? AND s.day <= ?
        WHERE m.sales_user_id IN (${placeholders})
        GROUP BY m.sales_user_id`
     )
-    .all(start, endExclusive, ...salesUserIds) as Array<{
+    .all(startInclusive, endInclusive, ...salesUserIds) as Array<{
     salesUserId: number;
     amount: number;
     activeMerchantCount: number;
@@ -102,13 +110,7 @@ export function batchSalesMtdTotals(salesUserIds: number[]): Map<number, SalesMo
   return batchSalesTotalsForDateRange(salesUserIds, mtd.start, mtd.end);
 }
 
-type RangeKey = string;
-
-function rangeKey(start: string, endExclusive: string): RangeKey {
-  return `${start}|${endExclusive}`;
-}
-
-/** Single bounded scan: multiple half-open ranges per sales_user_id. */
+/** Single bounded scan over summary: multiple half-open day ranges per sales_user_id. */
 export function batchSalesTotalsForRanges(
   salesUserIds: number[],
   ranges: Array<{ key: string; start: string; endExclusive: string; trackActive?: boolean }>
@@ -124,17 +126,19 @@ export function batchSalesTotalsForRanges(
     result.set(id, row);
   }
 
-  let globalStart = ranges[0].start;
-  let globalEnd = ranges[0].endExclusive;
+  let globalStart = ranges[0].start.slice(0, 10);
+  let globalEnd = ranges[0].endExclusive.slice(0, 10);
   for (const r of ranges) {
-    if (r.start < globalStart) globalStart = r.start;
-    if (r.endExclusive > globalEnd) globalEnd = r.endExclusive;
+    const s = r.start.slice(0, 10);
+    const e = r.endExclusive.slice(0, 10);
+    if (s < globalStart) globalStart = s;
+    if (e > globalEnd) globalEnd = e;
   }
 
   const amountCases = ranges
     .map(
       (r) =>
-        `COALESCE(SUM(CASE WHEN t.txn_time >= '${r.start}' AND t.txn_time < '${r.endExclusive}' THEN t.amount ELSE 0 END), 0) as amt_${r.key}`
+        `COALESCE(SUM(CASE WHEN s.day >= '${r.start.slice(0, 10)}' AND s.day < '${r.endExclusive.slice(0, 10)}' THEN s.amount ELSE 0 END), 0) as amt_${r.key}`
     )
     .join(",\n        ");
 
@@ -142,7 +146,7 @@ export function batchSalesTotalsForRanges(
     .filter((r) => r.trackActive !== false)
     .map(
       (r) =>
-        `COUNT(DISTINCT CASE WHEN t.txn_time >= '${r.start}' AND t.txn_time < '${r.endExclusive}' THEN m.id END) as act_${r.key}`
+        `COUNT(DISTINCT CASE WHEN s.day >= '${r.start.slice(0, 10)}' AND s.day < '${r.endExclusive.slice(0, 10)}' AND s.txn_count > 0 THEN m.id END) as act_${r.key}`
     )
     .join(",\n        ");
 
@@ -150,8 +154,8 @@ export function batchSalesTotalsForRanges(
   const sql = `SELECT m.sales_user_id as salesUserId,
         ${amountCases}${activeCases ? `,\n        ${activeCases}` : ""}
        FROM merchants m
-       LEFT JOIN transactions t ON t.merchant_id = m.id
-         AND t.txn_time >= ? AND t.txn_time < ?
+       LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+         AND s.day >= ? AND s.day < ?
        WHERE m.sales_user_id IN (${placeholders})
        GROUP BY m.sales_user_id`;
 
@@ -174,5 +178,3 @@ export function batchSalesTotalsForRanges(
 
   return result;
 }
-
-export { rangeKey };

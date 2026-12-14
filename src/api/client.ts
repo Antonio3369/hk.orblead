@@ -373,6 +373,20 @@ export interface MerchantSummary {
   status: MerchantInsightStatus;
   hasUnreadAlert: boolean;
   unreadAlertPeriods: Array<"week" | "month">;
+  viewMonthAmount: number;
+  viewPrevMonthAmount: number;
+  viewMomPercent: number | null;
+}
+
+export interface MerchantsListMeta {
+  monthYm: string;
+  monthLabel: string;
+  prevMonthLabel: string;
+  isCurrentMonth: boolean;
+  selectableMonths: Array<{ ym: string; label: string }>;
+  rankMonth: string;
+  mtdLabel: string;
+  currentMonth: string;
 }
 
 export const MASTERCARD_LIFETIME_WARN_HKD = 1_300_000;

@@ -4,6 +4,7 @@ import { initInsightSettings } from "./insightRules.js";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { classifyPaymentChannel } from "./paymentChannel.js";
+import { initTxnDailySummarySchema } from "./txnDailySummary.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, "..", "data");
@@ -146,6 +147,7 @@ export function initSchema() {
   migrateLeaderFollowUpReadsTable();
   migrateAdminFollowUpReadsTable();
   initInsightSettings();
+  initTxnDailySummarySchema();
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS follow_ups (

@@ -1,6 +1,21 @@
 import { db } from "./db.js";
+import {
+  addMonthsToYm,
+  dayAfterYmd,
+  defaultListMonthYm,
+  monthYmToHalfOpenRange,
+  viewMonthAmountRange,
+} from "./calendarMonth.js";
 import { getLeaderSalesUserIds, listLeaderTeamSales } from "./leaderTeam.js";
-import { getSalesPeriodComparison, listTigerTeamSales } from "./tigerTeam.js";
+import { listTigerTeamSales, type TigerTeamSalesRow } from "./tigerTeam.js";
+import { batchSalesTotalsForMonthYm } from "./salesMonthBatch.js";
+import { getCachedAdminDashboardCharts } from "./statsCache.js";
+import {
+  querySummaryDailyMap,
+  querySummaryTotalsForDayRange,
+  querySummaryTotalsForHalfOpenDays,
+  SUMMARY_TABLE,
+} from "./txnDailySummary.js";
 import {
   getMerchantInsightStatus,
   parseUnreadAlertPeriods,
@@ -432,6 +447,12 @@ export interface MerchantSummary {
   status: MerchantInsightStatus;
   hasUnreadAlert: boolean;
   unreadAlertPeriods: Array<"week" | "month">;
+  /** 列表所選月份交易額（完整月或本月截至昨日） */
+  viewMonthAmount: number;
+  /** 所選月份的上一个月交易額 */
+  viewPrevMonthAmount: number;
+  /** 所選月 vs 上月，整月總額環比 */
+  viewMomPercent: number | null;
 }
 
 function formatLocalYmd(d: Date): string {
@@ -526,23 +547,56 @@ function limitPercent(used: number, limit: number | null): number | null {
   return Math.round((used / limit) * 1000) / 10;
 }
 
-export function listMerchantsForUser(userId: number, role: string): MerchantSummary[] {
-  const ym = previousCalendarMonthYm();
+export function listMerchantsForUser(
+  userId: number,
+  role: string,
+  options?: { viewYm?: string }
+): MerchantSummary[] {
+  const viewYm = options?.viewYm ?? defaultListMonthYm();
+  const insightYm = previousCalendarMonthYm();
+  const insightLastRange = monthYmToHalfOpenRange(insightYm);
   const mtd = getMtdThroughYesterdayRange();
+  const mtdEndExclusive = mtd.days > 0 ? dayAfterYmd(mtd.end) : mtd.start;
+
+  const viewRange = viewMonthAmountRange(viewYm);
+  const viewPrevYm = addMonthsToYm(viewYm, -1);
+  const viewPrevRange = monthYmToHalfOpenRange(viewPrevYm);
+
+  let joinStart = insightLastRange.start;
+  let joinEndExclusive = insightLastRange.endExclusive;
+  const expand = (start: string, endExclusive: string) => {
+    if (start < joinStart) joinStart = start;
+    if (endExclusive > joinEndExclusive) joinEndExclusive = endExclusive;
+  };
+  expand(mtd.start, mtdEndExclusive);
+  expand(viewRange.start, viewRange.endExclusive);
+  expand(viewPrevRange.start, viewPrevRange.endExclusive);
+
   const lastMonthDays = daysInPreviousCalendarMonth();
   const access = merchantListAccessClause(role, userId);
 
-  const mtdCase = `CASE WHEN substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? THEN t.amount ELSE 0 END`;
-  const mtdCardCase = `CASE WHEN substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? AND t.payment_channel = 'card' THEN t.amount ELSE 0 END`;
-  const mtdScanCase = `CASE WHEN substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? AND t.payment_channel = 'scan' THEN t.amount ELSE 0 END`;
+  const joinStartDay = joinStart.slice(0, 10);
+  const joinEndDayExclusive = joinEndExclusive.slice(0, 10);
+
+  const amountCase = (start: string, endExclusive: string) =>
+    `CASE WHEN s.day >= '${start.slice(0, 10)}' AND s.day < '${endExclusive.slice(0, 10)}' THEN s.amount ELSE 0 END`;
+  const cardCase = (start: string, endExclusive: string) =>
+    `CASE WHEN s.day >= '${start.slice(0, 10)}' AND s.day < '${endExclusive.slice(0, 10)}' THEN s.card_amount ELSE 0 END`;
+  const scanCase = (start: string, endExclusive: string) =>
+    `CASE WHEN s.day >= '${start.slice(0, 10)}' AND s.day < '${endExclusive.slice(0, 10)}' THEN s.scan_amount ELSE 0 END`;
+  const mtdAmountCase = `CASE WHEN s.day >= '${mtd.start}' AND s.day <= '${mtd.end}' THEN s.amount ELSE 0 END`;
+  const mtdCardCase = `CASE WHEN s.day >= '${mtd.start}' AND s.day <= '${mtd.end}' THEN s.card_amount ELSE 0 END`;
+  const mtdScanCase = `CASE WHEN s.day >= '${mtd.start}' AND s.day <= '${mtd.end}' THEN s.scan_amount ELSE 0 END`;
 
   const sql = `
     SELECT m.id, m.name, m.merchant_code as merchantCode, m.sales_user_id as salesUserId,
       m.sales_name as salesName,
-      COALESCE(SUM(CASE WHEN strftime('%Y-%m', t.txn_time) = ? THEN t.amount ELSE 0 END), 0) as lastMonthAmount,
-      COALESCE(SUM(${mtdCase}), 0) as mtdAmount,
+      COALESCE(SUM(${amountCase(insightLastRange.start, insightLastRange.endExclusive)}), 0) as lastMonthAmount,
+      COALESCE(SUM(${mtdAmountCase}), 0) as mtdAmount,
       COALESCE(SUM(${mtdCardCase}), 0) as mtdCardAmount,
       COALESCE(SUM(${mtdScanCase}), 0) as mtdScanAmount,
+      COALESCE(SUM(${amountCase(viewRange.start, viewRange.endExclusive)}), 0) as viewMonthAmountRaw,
+      COALESCE(SUM(${amountCase(viewPrevRange.start, viewPrevRange.endExclusive)}), 0) as viewPrevMonthAmountRaw,
       l.card_limit as cardLimit,
       l.scan_limit as scanLimit,
       EXISTS(
@@ -555,23 +609,15 @@ export function listMerchantsForUser(userId: number, role: string): MerchantSumm
         WHERE a.merchant_id = m.id AND a.acknowledged = 0 AND a.period IN ('week', 'month')
       ) as unreadAlertPeriodsRaw
     FROM merchants m
-    LEFT JOIN transactions t ON t.merchant_id = m.id
+    LEFT JOIN ${SUMMARY_TABLE} s ON s.merchant_id = m.id
+      AND s.day >= ? AND s.day < ?
     LEFT JOIN merchant_channel_limits l ON l.merchant_code = m.merchant_code
       AND m.merchant_code IS NOT NULL AND TRIM(m.merchant_code) != ''
     ${access.where}
     GROUP BY m.id
-    ORDER BY lastMonthAmount DESC, m.name ASC`;
+    ORDER BY viewMonthAmountRaw DESC, m.name ASC`;
 
-  const params = [
-    ym,
-    mtd.start,
-    mtd.end,
-    mtd.start,
-    mtd.end,
-    mtd.start,
-    mtd.end,
-    ...access.params,
-  ];
+  const params = [joinStartDay, joinEndDayExclusive, ...access.params];
 
   const rows = db.prepare(sql).all(...params) as unknown as Array<
     Omit<
@@ -585,6 +631,8 @@ export function listMerchantsForUser(userId: number, role: string): MerchantSumm
     > & {
       hasUnreadAlert: number;
       unreadAlertPeriodsRaw: string | null;
+      viewMonthAmountRaw: number;
+      viewPrevMonthAmountRaw: number;
     }
   >;
 
@@ -593,6 +641,8 @@ export function listMerchantsForUser(userId: number, role: string): MerchantSumm
     const mtdAmount = Math.round(r.mtdAmount * 100) / 100;
     const mtdCardAmount = Math.round(r.mtdCardAmount * 100) / 100;
     const mtdScanAmount = Math.round(r.mtdScanAmount * 100) / 100;
+    const viewMonthAmount = Math.round(r.viewMonthAmountRaw * 100) / 100;
+    const viewPrevMonthAmount = Math.round(r.viewPrevMonthAmountRaw * 100) / 100;
     let dailyAvgChangePercent: number | null = null;
 
     if (mtd.days > 0 && lastMonthDays > 0) {
@@ -603,6 +653,8 @@ export function listMerchantsForUser(userId: number, role: string): MerchantSumm
         lastMonthDays
       );
     }
+
+    const viewMomPercent = calcChangePercent(viewMonthAmount, viewPrevMonthAmount);
 
     return {
       id: r.id,
@@ -622,6 +674,9 @@ export function listMerchantsForUser(userId: number, role: string): MerchantSumm
       status: getMerchantInsightStatus(lastMonthAmount, mtdAmount, dailyAvgChangePercent),
       hasUnreadAlert: r.hasUnreadAlert === 1,
       unreadAlertPeriods: parseUnreadAlertPeriods(r.unreadAlertPeriodsRaw),
+      viewMonthAmount,
+      viewPrevMonthAmount,
+      viewMomPercent,
     };
   });
 }
@@ -791,14 +846,6 @@ export interface MonthStat {
   weeks: WeekStat[];
 }
 
-function monthWhereClause(role: string, userId: number): { fromWhere: string; params: number[] } {
-  const access = transactionAccessClause(role, userId);
-  return {
-    fromWhere: `FROM transactions t JOIN merchants m ON m.id = t.merchant_id WHERE strftime('%Y-%m', t.txn_time) = ? ${access.clause}`,
-    params: access.params,
-  };
-}
-
 function queryDateRange(
   userId: number,
   role: string,
@@ -806,24 +853,7 @@ function queryDateRange(
   endInclusive: string
 ): { totalAmount: number; txnCount: number; merchantCount: number } {
   const access = transactionAccessClause(role, userId);
-  const sql = `SELECT COALESCE(SUM(t.amount), 0) as totalAmount, COUNT(t.id) as txnCount,
-         COUNT(DISTINCT m.id) as merchantCount
-         FROM transactions t JOIN merchants m ON m.id = t.merchant_id
-         WHERE substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? ${access.clause}`;
-
-  const row = db
-    .prepare(sql)
-    .get(startInclusive, endInclusive, ...access.params) as {
-    totalAmount: number;
-    txnCount: number;
-    merchantCount: number;
-  };
-
-  return {
-    totalAmount: Math.round(row.totalAmount * 100) / 100,
-    txnCount: row.txnCount,
-    merchantCount: row.merchantCount,
-  };
+  return querySummaryTotalsForDayRange(startInclusive, endInclusive, access.clause, access.params);
 }
 
 /** 按日汇总，避免日交叉图逐日查询（原 60 次 → 2 次） */
@@ -834,25 +864,7 @@ function queryDailyTotalsMap(
   endInclusive: string
 ): Map<string, { totalAmount: number; txnCount: number }> {
   const access = transactionAccessClause(role, userId);
-  const sql = `SELECT substr(t.txn_time, 1, 10) as day,
-         COALESCE(SUM(t.amount), 0) as totalAmount,
-         COUNT(t.id) as txnCount
-         FROM transactions t JOIN merchants m ON m.id = t.merchant_id
-         WHERE substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ? ${access.clause}
-         GROUP BY day`;
-  const rows = db.prepare(sql).all(startInclusive, endInclusive, ...access.params) as Array<{
-    day: string;
-    totalAmount: number;
-    txnCount: number;
-  }>;
-  const map = new Map<string, { totalAmount: number; txnCount: number }>();
-  for (const row of rows) {
-    map.set(row.day, {
-      totalAmount: Math.round(row.totalAmount * 100) / 100,
-      txnCount: row.txnCount,
-    });
-  }
-  return map;
+  return querySummaryDailyMap(startInclusive, endInclusive, access.clause, access.params);
 }
 
 export function countMerchantsForUser(userId: number, role: string): number {
@@ -882,18 +894,9 @@ function queryCalendarMonth(
   }
 
   const ym = `${year}-${String(month).padStart(2, "0")}`;
-  const monthAccess = monthWhereClause(role, userId);
-  const sql = `SELECT COALESCE(SUM(t.amount), 0) as totalAmount, COUNT(t.id) as txnCount,
-    COUNT(DISTINCT m.id) as merchantCount ${monthAccess.fromWhere}`;
-  const row = db
-    .prepare(sql)
-    .get(ym, ...monthAccess.params) as { totalAmount: number; txnCount: number; merchantCount: number };
-
-  return {
-    totalAmount: Math.round(row.totalAmount * 100) / 100,
-    txnCount: row.txnCount,
-    merchantCount: row.merchantCount,
-  };
+  const { start, endExclusive } = monthYmToHalfOpenRange(ym);
+  const access = transactionAccessClause(role, userId);
+  return querySummaryTotalsForHalfOpenDays(start, endExclusive, access.clause, access.params);
 }
 
 export interface WeekStat {
@@ -945,18 +948,17 @@ export function getMonthWeekBreakdown(
       }
 
       const access = transactionAccessClause(role, userId);
-      const sql = `SELECT COALESCE(SUM(t.amount), 0) as totalAmount, COUNT(t.id) as txnCount
-           FROM transactions t JOIN merchants m ON m.id = t.merchant_id
-           WHERE substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) < ? ${access.clause}`;
-
-      const row = db
-        .prepare(sql)
-        .get(start, effectiveEnd, ...access.params) as { totalAmount: number; txnCount: number };
+      const totals = querySummaryTotalsForHalfOpenDays(
+        start,
+        effectiveEnd,
+        access.clause,
+        access.params
+      );
 
       return {
         label,
-        totalAmount: Math.round(row.totalAmount * 100) / 100,
-        txnCount: row.txnCount,
+        totalAmount: totals.totalAmount,
+        txnCount: totals.txnCount,
       };
     })
     .filter((w): w is WeekStat => w !== null);
@@ -1177,8 +1179,11 @@ export function getAdminMonthCompare(userId: number, role: string): AdminMonthCo
   };
 }
 
-export function getAdminSalesRanking(orgLastMonthTotal: number): AdminSalesRankRow[] {
-  return listTigerTeamSales()
+export function getAdminSalesRankingFromRows(
+  tigerRows: TigerTeamSalesRow[],
+  orgLastMonthTotal: number
+): AdminSalesRankRow[] {
+  return tigerRows
     .slice()
     .sort((a, b) => b.lastMonthAmount - a.lastMonthAmount || a.displayName.localeCompare(b.displayName, "zh-HK"))
     .map((row, index) => ({
@@ -1192,22 +1197,33 @@ export function getAdminSalesRanking(orgLastMonthTotal: number): AdminSalesRankR
     }));
 }
 
-export function getAdminSalesIncrementRanking(): AdminSalesIncrementRanking {
+export function getAdminSalesRanking(orgLastMonthTotal: number): AdminSalesRankRow[] {
+  return getAdminSalesRankingFromRows(listTigerTeamSales(), orgLastMonthTotal);
+}
+
+export function getAdminSalesIncrementRankingFromRows(
+  tigerRows: TigerTeamSalesRow[]
+): AdminSalesIncrementRanking {
   const twoRef = calendarMonthOffset(2);
   const lastRef = calendarMonthOffset(1);
   const titleLabel = `${lastRef.month}月 vs ${twoRef.month}月`;
   const twoMonthsAgoLabel = `${twoRef.month}月`;
   const lastMonthLabel = `${lastRef.month}月`;
 
-  const rows = listTigerTeamSales().map((row) => {
-    const periods = getSalesPeriodComparison(row.id);
-    const twoMonthsAgoAmount = periods.find((p) => p.key === "twoMonthsAgo")?.totalAmount ?? 0;
-    const lastMonthAmount = row.lastMonthAmount;
+  const twoYm = `${twoRef.year}-${String(twoRef.month).padStart(2, "0")}`;
+  const lastYm = `${lastRef.year}-${String(lastRef.month).padStart(2, "0")}`;
+  const userIds = tigerRows.map((r) => r.id);
+  const twoMonthTotals = batchSalesTotalsForMonthYm(userIds, twoYm);
+  const lastMonthTotals = batchSalesTotalsForMonthYm(userIds, lastYm);
+
+  const rows = tigerRows.map((row) => {
+    const twoMonthsAgoAmount = twoMonthTotals.get(row.id)?.amount ?? 0;
+    const lastMonthAmount = lastMonthTotals.get(row.id)?.amount ?? row.lastMonthAmount;
     const increment = Math.round((lastMonthAmount - twoMonthsAgoAmount) * 100) / 100;
     const growthRatePercent =
       twoMonthsAgoAmount > 0 ? Math.round((increment / twoMonthsAgoAmount) * 1000) / 10 : null;
     const noTxnTwoMonthsAgo = twoMonthsAgoAmount === 0 && lastMonthAmount > 0;
-    const lastPeriod = periods.find((p) => p.key === "lastMonth");
+    const activeMerchantCount = lastMonthTotals.get(row.id)?.activeMerchantCount ?? row.activeMerchantCount;
 
     return {
       id: row.id,
@@ -1217,7 +1233,7 @@ export function getAdminSalesIncrementRanking(): AdminSalesIncrementRanking {
       increment,
       growthRatePercent,
       noTxnTwoMonthsAgo,
-      activeMerchantCount: lastPeriod?.activeMerchantCount ?? row.activeMerchantCount,
+      activeMerchantCount,
       assignedMerchantCount: row.assignedMerchantCount,
     };
   });
@@ -1234,6 +1250,10 @@ export function getAdminSalesIncrementRanking(): AdminSalesIncrementRanking {
     .map((row, index) => ({ ...row, rank: index + 1 }));
 
   return { titleLabel, twoMonthsAgoLabel, lastMonthLabel, sales };
+}
+
+export function getAdminSalesIncrementRanking(): AdminSalesIncrementRanking {
+  return getAdminSalesIncrementRankingFromRows(listTigerTeamSales());
 }
 
 export function getLeaderTeamSalesRanking(
@@ -1398,11 +1418,10 @@ export function getAdminDailyMonthCross(
   };
 }
 
-export function getAdminDashboardCharts(userId: number, role: string): AdminDashboardCharts | null {
-  if (role !== "admin") return null;
-
+function buildAdminDashboardCharts(userId: number, role: string): AdminDashboardCharts {
   const merchants = listMerchantsForUser(userId, role);
   const merchantBoxOffice = merchantBoxOfficeFromList(merchants, 20);
+  const tigerRows = listTigerTeamSales();
 
   return {
     monthlyTrend: getMonthlyStats(userId, role, getRecentCalendarMonths(6), DASHBOARD_MONTHLY_OPTS),
@@ -1410,13 +1429,18 @@ export function getAdminDashboardCharts(userId: number, role: string): AdminDash
     salesRanking: {
       rankMonth: merchantBoxOffice.rankMonth,
       orgLastMonthTotal: merchantBoxOffice.orgLastMonthTotal,
-      sales: getAdminSalesRanking(merchantBoxOffice.orgLastMonthTotal),
+      sales: getAdminSalesRankingFromRows(tigerRows, merchantBoxOffice.orgLastMonthTotal),
     },
     merchantInsight: merchantInsightFromList(merchants),
     merchantBoxOffice,
     dailyMonthCross: getAdminDailyMonthCross(userId, role),
-    salesIncrementRanking: getAdminSalesIncrementRanking(),
+    salesIncrementRanking: getAdminSalesIncrementRankingFromRows(tigerRows),
   };
+}
+
+export function getAdminDashboardCharts(userId: number, role: string): AdminDashboardCharts | null {
+  if (role !== "admin") return null;
+  return getCachedAdminDashboardCharts(userId, role, () => buildAdminDashboardCharts(userId, role));
 }
 
 export function getPersonalDashboardCharts(

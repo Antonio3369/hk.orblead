@@ -149,6 +149,7 @@ export function HorizontalRankBoard({
   title,
   rows,
   maxShare,
+  barScaleMax,
   onRowClick,
   footerAction,
   emptyHint,
@@ -157,12 +158,15 @@ export function HorizontalRankBoard({
   title: string;
   rows: RankRow[];
   maxShare: number;
+  /** 条形按第一名金額等比（優先於 sharePercent） */
+  barScaleMax?: number;
   onRowClick?: (id: number) => void;
   footerAction?: { label: string; onClick: () => void };
   emptyHint?: string;
   /** 默认折叠，仅展示前 N 名；点击后展开全部 */
   previewLimit?: number;
 }) {
+  const amountScale = barScaleMax != null && barScaleMax > 0 ? barScaleMax : null;
   const scale = maxShare > 0 ? maxShare : 1;
   const canCollapse = previewLimit != null && rows.length > previewLimit;
   const [expanded, setExpanded] = useState(false);
@@ -182,7 +186,10 @@ export function HorizontalRankBoard({
         <div className={`rank-board-wrap ${canCollapse && !expanded ? "rank-board-wrap--preview" : ""}`}>
           <ol className="rank-board-list">
           {visibleRows.map((row) => {
-            const widthPct = Math.max(4, Math.round((row.sharePercent / scale) * 100));
+            const widthPct =
+              amountScale != null
+                ? Math.max(4, Math.round((row.amount / amountScale) * 100))
+                : Math.max(4, Math.round((row.sharePercent / scale) * 100));
             const tone = row.rank <= 3 ? `rank-board-row--top${row.rank}` : "rank-board-row--rest";
             return (
               <li key={`${row.id}-${row.rank}`}>

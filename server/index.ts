@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { initSchema } from "./db.js";
+import { ensureTxnDailySummaryBackfill } from "./txnDailySummary.js";
 import { apiRouter } from "./routes.js";
 import { repairFailureMerchantSales } from "./repairFailureSales.js";
 import { syncAlertAckFromFollowUps } from "./followUp.js";
@@ -16,6 +17,7 @@ const distPath = path.join(rootDir, "dist");
 const useVite = process.env.USE_VITE === "1" || !fs.existsSync(distPath);
 
 initSchema();
+ensureTxnDailySummaryBackfill();
 
 const app = express();
 app.use(cors({ origin: true, credentials: true }));

@@ -5,6 +5,11 @@ import { parseTransactionFile, type RawTransactionRow } from "./importParser.js"
 import { classifyPaymentChannel } from "./paymentChannel.js";
 import { repairFailureMerchantSales } from "./repairFailureSales.js";
 import { syncMerchantSalesAssignment } from "./userSync.js";
+import {
+  recomputeTxnDailySummariesAfterImport,
+  txnTimeToDay,
+} from "./txnDailySummary.js";
+import { invalidateStatsCaches } from "./statsCache.js";
 
 const ORDER_NO_LOOKUP_CHUNK = 400;
 
@@ -427,6 +432,7 @@ export function importTransactionFile(
   let failuresImported = 0;
   let failuresSkipped = 0;
   const touchedMerchantIds = new Set<number>();
+  const affectedSummaryDays = new Set<string>();
   /** order_no → card_region（同一订单多行只记一次） */
   const emptyRegionFillByOrder = new Map<string, string>();
 
@@ -462,6 +468,7 @@ export function importTransactionFile(
       if (r.changes > 0) {
         imported++;
         touchedMerchantIds.add(merchantId);
+        affectedSummaryDays.add(txnTimeToDay(row.txnTime));
       } else {
         skipped++;
         if (orderNo && cardRegion && !emptyRegionFillByOrder.has(orderNo)) {
@@ -488,9 +495,14 @@ export function importTransactionFile(
         touchedMerchantIds.add(merchantId);
       } else failuresSkipped++;
     }
+
+    recomputeTxnDailySummariesAfterImport(mode, [...affectedSummaryDays]);
   });
 
   const hasNewData = imported > 0 || failuresImported > 0;
+  if (hasNewData) {
+    invalidateStatsCaches();
+  }
   if (cardRegionFilled > 0) {
     errors.push(`已为 ${cardRegionFilled} 笔已存在订单补写空的卡歸屬地；未重算预警`);
   } else if (!hasNewData && (skipped > 0 || failuresSkipped > 0)) {

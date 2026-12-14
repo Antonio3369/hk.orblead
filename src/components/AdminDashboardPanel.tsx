@@ -100,7 +100,7 @@ export function AdminDashboardPanel({
     [charts.dailyMonthCross.points]
   );
 
-  const salesRows: RankRow[] = charts.salesRanking.sales.map((s) => ({
+  const salesRowsTop10: RankRow[] = charts.salesRanking.sales.slice(0, 10).map((s) => ({
     rank: s.rank,
     id: s.id,
     title: s.displayName,
@@ -118,7 +118,7 @@ export function AdminDashboardPanel({
     sharePercent: m.sharePercent,
   }));
 
-  const maxSalesShare = salesRows[0]?.sharePercent ?? 1;
+  const maxSalesAmount = salesRowsTop10[0]?.amount ?? 1;
   const maxMerchantShare = merchantRows[0]?.sharePercent ?? 1;
 
   return (
@@ -334,8 +334,9 @@ export function AdminDashboardPanel({
       <div className="admin-rank-duo">
         <HorizontalRankBoard
           title={`飛虎隊${charts.salesRanking.rankMonth}業績排名`}
-          rows={salesRows}
-          maxShare={maxSalesShare}
+          rows={salesRowsTop10}
+          maxShare={salesRowsTop10[0]?.sharePercent ?? 1}
+          barScaleMax={maxSalesAmount}
           onRowClick={onOpenTigerTeamSales}
           footerAction={{ label: "查看飛虎隊 →", onClick: onOpenTigerTeam }}
         />

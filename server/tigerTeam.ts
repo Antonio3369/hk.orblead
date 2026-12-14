@@ -1,5 +1,11 @@
 import { db } from "./db.js";
 import { getSalesInsightCounts } from "./merchantInsights.js";
+import {
+  dayAfterYmd,
+  getMtdThroughYesterdayRange as getMtdRangeShared,
+  monthYmToHalfOpenRange,
+} from "./calendarMonth.js";
+import { batchSalesTotalsForRanges } from "./salesMonthBatch.js";
 
 interface MonthRef {
   ym: string;
@@ -78,15 +84,17 @@ function countAssignedMerchants(salesUserId: number): number {
 }
 
 function sumByCalendarMonth(salesUserId: number, ym: string): { amount: number; activeMerchants: number } {
+  const { start, endExclusive } = monthYmToHalfOpenRange(ym);
   const row = db
     .prepare(
       `SELECT COALESCE(SUM(t.amount), 0) as amount,
         COUNT(DISTINCT CASE WHEN t.id IS NOT NULL THEN m.id END) as activeMerchants
        FROM merchants m
-       LEFT JOIN transactions t ON t.merchant_id = m.id AND strftime('%Y-%m', t.txn_time) = ?
+       LEFT JOIN transactions t ON t.merchant_id = m.id
+         AND t.txn_time >= ? AND t.txn_time < ?
        WHERE m.sales_user_id = ?`
     )
-    .get(ym, salesUserId) as { amount: number; activeMerchants: number };
+    .get(start, endExclusive, salesUserId) as { amount: number; activeMerchants: number };
   return {
     amount: Math.round(row.amount * 100) / 100,
     activeMerchants: row.activeMerchants,
@@ -98,16 +106,17 @@ function sumByDateRange(
   start: string,
   end: string
 ): { amount: number; activeMerchants: number } {
+  const endExclusive = dayAfterYmd(end);
   const row = db
     .prepare(
       `SELECT COALESCE(SUM(t.amount), 0) as amount,
         COUNT(DISTINCT CASE WHEN t.id IS NOT NULL THEN m.id END) as activeMerchants
        FROM merchants m
        LEFT JOIN transactions t ON t.merchant_id = m.id
-         AND substr(t.txn_time, 1, 10) >= ? AND substr(t.txn_time, 1, 10) <= ?
+         AND t.txn_time >= ? AND t.txn_time < ?
        WHERE m.sales_user_id = ?`
     )
-    .get(start, end, salesUserId) as { amount: number; activeMerchants: number };
+    .get(start, endExclusive, salesUserId) as { amount: number; activeMerchants: number };
   return {
     amount: Math.round(row.amount * 100) / 100,
     activeMerchants: row.activeMerchants,
@@ -211,14 +220,34 @@ export function listTigerTeamSales(salesUserIds?: number[]): TigerTeamSalesRow[]
       .all() as typeof users;
   }
 
+  const userIds = users.map((u) => u.id);
+
+  const mtdRangeShared = getMtdRangeShared();
+  const mtdEndExclusive =
+    mtdRangeShared.days > 0 ? dayAfterYmd(mtdRangeShared.end) : mtdRangeShared.start;
+
+  const lastRange = monthYmToHalfOpenRange(lastMonth.ym);
+  const rangeAgg = batchSalesTotalsForRanges(userIds, [
+    { key: "lastMonth", start: lastRange.start, endExclusive: lastRange.endExclusive },
+    {
+      key: "mtd",
+      start: mtdRangeShared.start,
+      endExclusive: mtdEndExclusive,
+      trackActive: mtdRangeShared.days > 0,
+    },
+  ]);
+
   const rows = users.map((u) => {
     const assigned = countAssignedMerchants(u.id);
-    const last = sumByCalendarMonth(u.id, lastMonth.ym);
-    const cur = sumByDateRange(u.id, mtd.start, mtd.end);
+    const agg = rangeAgg.get(u.id);
+    const last = agg?.lastMonth ?? { amount: 0, activeMerchantCount: 0 };
+    const cur = agg?.mtd ?? { amount: 0, activeMerchantCount: 0 };
     const alerts = alertCountsForSales(u.id);
     const insights = getSalesInsightCounts(u.id);
-    const periods = getSalesPeriodComparison(u.id);
-    const mtdPeriod = periods.find((p) => p.key === "currentMtd");
+
+    const mtdDailyAvgChangePercent =
+      mtd.days > 0 ? dailyAvgPct(cur.amount, mtd.days, last.amount, lastMonth.days) : null;
+
     return {
       id: u.id,
       displayName: u.displayName,
@@ -231,7 +260,7 @@ export function listTigerTeamSales(salesUserIds?: number[]): TigerTeamSalesRow[]
       lastMonthLabel: lastMonth.label,
       mtdAmount: cur.amount,
       mtdLabel: mtd.label,
-      mtdDailyAvgChangePercent: mtdPeriod?.dailyAvgChangePercent ?? null,
+      mtdDailyAvgChangePercent,
       newSilentCount: insights.newSilentCount,
       decliningCount: insights.decliningCount,
       risingCount: insights.risingCount,

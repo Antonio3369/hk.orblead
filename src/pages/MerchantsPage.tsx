@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, formatChangePercent, formatHkd, type MerchantListSortKey, type MerchantSummary, type TigerTeamSalesRow } from "@/api/client";
+import {
+  api,
+  formatChangePercent,
+  formatHkd,
+  type MerchantListSortKey,
+  type MerchantsListMeta,
+  type MerchantSummary,
+  type TigerTeamSalesRow,
+} from "@/api/client";
 import { dailyAvgBaselineHint } from "@/utils/dailyAvgChange";
 import { MerchantStatusTag } from "@/components/MerchantStatusTag";
 import { normalizeMerchantSummary, sortMerchantsForView } from "@/utils/merchantInsightView";
@@ -19,8 +27,9 @@ interface MerchantsPageProps {
 }
 
 type SortKey =
-  | "lastMonthAmount"
-  | "mtdAmount"
+  | "viewMonthAmount"
+  | "viewPrevMonthAmount"
+  | "viewMomPercent"
   | "dailyAvgChangePercent"
   | "cardLimitPercent"
   | "scanLimitPercent";
@@ -76,10 +85,14 @@ function sortMerchants(rows: MerchantSummary[], key: SortKey, dir: SortDir): Mer
   const sorted = [...rows];
   sorted.sort((a, b) => {
     switch (key) {
-      case "lastMonthAmount":
-        return dir === "desc" ? b.lastMonthAmount - a.lastMonthAmount : a.lastMonthAmount - b.lastMonthAmount;
-      case "mtdAmount":
-        return dir === "desc" ? b.mtdAmount - a.mtdAmount : a.mtdAmount - b.mtdAmount;
+      case "viewMonthAmount":
+        return dir === "desc" ? b.viewMonthAmount - a.viewMonthAmount : a.viewMonthAmount - b.viewMonthAmount;
+      case "viewPrevMonthAmount":
+        return dir === "desc"
+          ? b.viewPrevMonthAmount - a.viewPrevMonthAmount
+          : a.viewPrevMonthAmount - b.viewPrevMonthAmount;
+      case "viewMomPercent":
+        return compareNullableNumber(a.viewMomPercent, b.viewMomPercent, dir);
       case "dailyAvgChangePercent":
         return compareNullableNumber(a.dailyAvgChangePercent, b.dailyAvgChangePercent, dir);
       case "cardLimitPercent":
@@ -91,6 +104,19 @@ function sortMerchants(rows: MerchantSummary[], key: SortKey, dir: SortDir): Mer
     }
   });
   return sorted;
+}
+
+function MonthMomChange({ value }: { value: number | null }) {
+  if (value === null) {
+    return <span className="muted">—</span>;
+  }
+  const up = value >= 0;
+  return (
+    <span className={`change-pill ${up ? "up" : "down"}`} title="所選月整月總額 vs 上一月">
+      {up ? "↑" : "↓"} {value > 0 ? "+" : ""}
+      {formatChangePercent(value)}%
+    </span>
+  );
 }
 
 function DailyAvgChange({ value, lastMonthAmount }: { value: number | null; lastMonthAmount?: number }) {
@@ -202,13 +228,13 @@ export function MerchantsPage({
   const { user } = useAuth();
   const [merchants, setMerchants] = useState<MerchantSummary[]>([]);
   const [leaderTeam, setLeaderTeam] = useState<TigerTeamSalesRow[]>([]);
-  const [rankMonth, setRankMonth] = useState("");
-  const [mtdLabel, setMtdLabel] = useState("");
-  const [currentMonth, setCurrentMonth] = useState("");
+  const [listMeta, setListMeta] = useState<MerchantsListMeta | null>(null);
+  /** 僅在用戶切換月份時設置；初次載入走後端預設月 */
+  const [monthYm, setMonthYm] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [salesFilter, setSalesFilter] = useState<SalesFilter>("all");
-  const [sortKey, setSortKey] = useState<SortKey>("lastMonthAmount");
+  const [sortKey, setSortKey] = useState<SortKey>("viewMonthAmount");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [viewSort, setViewSort] = useState<MerchantListSortKey>("lastMonthAmount");
 
@@ -228,17 +254,14 @@ export function MerchantsPage({
 
   useEffect(() => {
     setLoading(true);
-    api<{ merchants: MerchantSummary[]; rankMonth: string; mtdLabel: string; currentMonth: string }>(
-      "/merchants"
-    )
+    const query = monthYm ? `?month=${encodeURIComponent(monthYm)}` : "";
+    api<MerchantsListMeta & { merchants: MerchantSummary[] }>(`/merchants${query}`)
       .then((data) => {
         setMerchants(data.merchants.map(normalizeMerchantSummary));
-        setRankMonth(data.rankMonth);
-        setMtdLabel(data.mtdLabel);
-        setCurrentMonth(data.currentMonth);
+        setListMeta(data);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [monthYm]);
 
   useEffect(() => {
     if (!isLeader) return;
@@ -322,20 +345,32 @@ export function MerchantsPage({
 
   const pageTitle = isAdmin ? merchantsNavLabel("admin") : merchantsNavLabel(isLeader ? "leader" : "sales");
 
-  const mobileSortOptions = useMemo(
-    () =>
-      [
-        { key: "lastMonthAmount" as const, label: `${rankMonth || "上月"}交易額` },
-        { key: "mtdAmount" as const, label: `${currentMonth || "本月"}截至昨日` },
-        { key: "dailyAvgChangePercent" as const, label: "日均環比" },
-        { key: "cardLimitPercent" as const, label: "刷卡額度%" },
-        { key: "scanLimitPercent" as const, label: "掃碼額度%" },
-      ].flatMap(({ key, label }) => [
-        { value: `${key}:desc`, label: `${label} 高→低` },
-        { value: `${key}:asc`, label: `${label} 低→高` },
-      ]),
-    [rankMonth, currentMonth]
-  );
+  const monthLabel = listMeta?.monthLabel ?? "";
+  const prevMonthLabel = listMeta?.prevMonthLabel ?? "";
+  const isCurrentMonth = listMeta?.isCurrentMonth ?? false;
+  const rankMonth = listMeta?.rankMonth ?? "";
+
+  const selectedMonthColLabel = isCurrentMonth ? `${monthLabel}截至昨日` : `${monthLabel}交易額`;
+  const prevMonthColLabel = `${prevMonthLabel}交易額`;
+
+  const mobileSortOptions = useMemo(() => {
+    const base: Array<{ key: SortKey; label: string }> = [
+      { key: "viewMonthAmount", label: selectedMonthColLabel },
+      { key: "viewPrevMonthAmount", label: prevMonthColLabel },
+      { key: "viewMomPercent", label: "環比" },
+    ];
+    if (isCurrentMonth) {
+      base.push(
+        { key: "dailyAvgChangePercent", label: "日均環比" },
+        { key: "cardLimitPercent", label: "刷卡額度%" },
+        { key: "scanLimitPercent", label: "掃碼額度%" }
+      );
+    }
+    return base.flatMap(({ key, label }) => [
+      { value: `${key}:desc`, label: `${label} 高→低` },
+      { value: `${key}:asc`, label: `${label} 低→高` },
+    ]);
+  }, [selectedMonthColLabel, prevMonthColLabel, isCurrentMonth]);
 
   const filterHint = useMemo(() => {
     const parts: string[] = [];
@@ -351,9 +386,11 @@ export function MerchantsPage({
     return parts.length ? ` · ${parts.join(" · ")}` : "";
   }, [search, salesFilter, merchants, leaderTeam]);
 
-  const colSpan = useInsightToolbar ? 11 : 10;
-  const lastMonthColLabel = `${rankMonth || "上月"}交易額`;
-  const mtdColLabel = `${currentMonth || "本月"}截至昨日`;
+  const colSpan =
+    7 +
+    (useInsightToolbar ? 1 : 0) +
+    (isCurrentMonth ? 3 : 0) +
+    1;
 
   return (
     <AppShell
@@ -366,6 +403,24 @@ export function MerchantsPage({
     >
       <section className="panel">
         <div className="merchant-toolbar">
+          <label className="merchant-filter-label merchant-month-filter">
+            <span className="merchant-filter-label-text">月份</span>
+            <div className="merchant-filter-wrap merchant-filter-wrap--wide">
+              <select
+                className="merchant-filter-select"
+                value={monthYm ?? listMeta?.monthYm ?? ""}
+                aria-label="選擇統計月份"
+                onChange={(e) => setMonthYm(e.target.value)}
+                disabled={!listMeta?.selectableMonths.length}
+              >
+                {(listMeta?.selectableMonths ?? []).map((m) => (
+                  <option key={m.ym} value={m.ym}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </label>
           <MerchantSearchInput value={search} onChange={setSearch} />
           <div className="merchant-sort-mobile">
             <label className="merchant-filter-label">
@@ -419,18 +474,17 @@ export function MerchantsPage({
           ) : null}
         </div>
 
-        {rankMonth && (
+        {monthLabel && (
           <p className="panel-desc panel-desc-tight">
             {useInsightToolbar ? (
               <>
-                默認按{rankMonth}交易額從高到低；可切換新沉默、下跌中、上漲或預警跟進。另顯示{mtdLabel || "本月截至昨日"}
-                累計、狀態標籤及額度使用百分比（刷卡/掃碼達 <strong>75%</strong> 標黃、<strong>90%</strong> 標紅）。
+                列表預設按{selectedMonthColLabel}從高到低；可切換新沉默、下跌中、上漲或預警跟進（仍按實際{rankMonth}
+                與本月截至昨日判斷）。所選月為本月時另顯示日均環比與額度百分比。
               </>
             ) : (
               <>
-                點擊表頭可切換排序（預設按{rankMonth}交易額從高到低）；另顯示{mtdLabel || "本月截至昨日"}
-                累計、日均環比及額度使用百分比。刷卡或掃碼達 <strong>75%</strong> 標黃、達 <strong>90%</strong>{" "}
-                標紅。
+                點擊表頭可切換排序（預設按{selectedMonthColLabel}從高到低）。所選月為本月時顯示截至昨日、日均環比及額度
+                使用百分比（達 <strong>75%</strong> 標黃、<strong>90%</strong> 標紅）。
               </>
             )}
           </p>
@@ -480,60 +534,73 @@ export function MerchantsPage({
                   <th>所屬銷售</th>
                   {useInsightToolbar ? (
                     <th className={viewSort === "lastMonthAmount" ? "sort-col-active" : undefined}>
-                      {lastMonthColLabel}
+                      {selectedMonthColLabel}
                     </th>
                   ) : (
                     <SortableTh
-                      label={`${rankMonth || "上月"}交易額`}
-                      sortKey="lastMonthAmount"
+                      label={selectedMonthColLabel}
+                      sortKey="viewMonthAmount"
                       activeKey={sortKey}
                       dir={sortDir}
                       onSort={handleSort}
                     />
                   )}
                   <SortableTh
-                    label={`${currentMonth || "本月"}截至昨日`}
-                    sortKey="mtdAmount"
+                    label={prevMonthColLabel}
+                    sortKey="viewPrevMonthAmount"
                     activeKey={sortKey}
                     dir={sortDir}
                     onSort={handleSort}
-                    title={mtdLabel}
                   />
-                  {useInsightToolbar ? (
-                    <th
-                      className={
-                        viewSort === "declining" || viewSort === "rising" ? "sort-col-active" : undefined
-                      }
-                    >
-                      日均環比
-                    </th>
-                  ) : (
-                    <SortableTh
-                      label="日均環比"
-                      sortKey="dailyAvgChangePercent"
-                      activeKey={sortKey}
-                      dir={sortDir}
-                      onSort={handleSort}
-                      title="本月日均 vs 上月日均"
-                    />
-                  )}
+                  <SortableTh
+                    label="環比"
+                    sortKey="viewMomPercent"
+                    activeKey={sortKey}
+                    dir={sortDir}
+                    onSort={handleSort}
+                    title="所選月總額 vs 上一月"
+                  />
+                  {isCurrentMonth ? (
+                    useInsightToolbar ? (
+                      <th
+                        className={
+                          viewSort === "declining" || viewSort === "rising" ? "sort-col-active" : undefined
+                        }
+                      >
+                        日均環比
+                      </th>
+                    ) : (
+                      <SortableTh
+                        label="日均環比"
+                        sortKey="dailyAvgChangePercent"
+                        activeKey={sortKey}
+                        dir={sortDir}
+                        onSort={handleSort}
+                        title="本月日均 vs 上月日均"
+                      />
+                    )
+                  ) : null}
                   {useInsightToolbar ? <th>狀態</th> : null}
-                  <SortableTh
-                    label="刷卡額度%"
-                    sortKey="cardLimitPercent"
-                    activeKey={sortKey}
-                    dir={sortDir}
-                    onSort={handleSort}
-                    title="本月刷卡交易額 ÷ 刷卡單月額度"
-                  />
-                  <SortableTh
-                    label="掃碼額度%"
-                    sortKey="scanLimitPercent"
-                    activeKey={sortKey}
-                    dir={sortDir}
-                    onSort={handleSort}
-                    title="本月掃碼交易額 ÷ 掃碼單月額度"
-                  />
+                  {isCurrentMonth ? (
+                    <>
+                      <SortableTh
+                        label="刷卡額度%"
+                        sortKey="cardLimitPercent"
+                        activeKey={sortKey}
+                        dir={sortDir}
+                        onSort={handleSort}
+                        title="本月刷卡交易額 ÷ 刷卡單月額度"
+                      />
+                      <SortableTh
+                        label="掃碼額度%"
+                        sortKey="scanLimitPercent"
+                        activeKey={sortKey}
+                        dir={sortDir}
+                        onSort={handleSort}
+                        title="本月掃碼交易額 ÷ 掃碼單月額度"
+                      />
+                    </>
+                  ) : null}
                   <th className="data-table-actions" aria-label="操作" />
                 </tr>
               </thead>
@@ -573,15 +640,23 @@ export function MerchantsPage({
                           <strong>{m.name}</strong>
                         </td>
                         <td data-label="所屬銷售">{m.salesName ?? "—"}</td>
-                        <td className="amount-cell" data-label={lastMonthColLabel}>
-                          {formatHkd(m.lastMonthAmount)}
+                        <td className="amount-cell" data-label={selectedMonthColLabel}>
+                          {formatHkd(m.viewMonthAmount)}
                         </td>
-                        <td className="amount-cell" data-label={mtdColLabel}>
-                          {formatHkd(m.mtdAmount)}
+                        <td className="amount-cell" data-label={prevMonthColLabel}>
+                          {formatHkd(m.viewPrevMonthAmount)}
                         </td>
-                        <td data-label="日均環比">
-                          <DailyAvgChange value={m.dailyAvgChangePercent} lastMonthAmount={m.lastMonthAmount} />
+                        <td data-label="環比">
+                          <MonthMomChange value={m.viewMomPercent} />
                         </td>
+                        {isCurrentMonth ? (
+                          <td data-label="日均環比">
+                            <DailyAvgChange
+                              value={m.dailyAvgChangePercent}
+                              lastMonthAmount={m.lastMonthAmount}
+                            />
+                          </td>
+                        ) : null}
                         {useInsightToolbar ? (
                           <td data-label="狀態">
                             <MerchantStatusTag
@@ -590,22 +665,26 @@ export function MerchantsPage({
                             />
                           </td>
                         ) : null}
-                        <td data-label="刷卡額度%">
-                          <LimitPercent
-                            percent={m.cardLimitPercent}
-                            used={m.mtdCardAmount}
-                            limit={m.cardLimit}
-                            label="刷卡"
-                          />
-                        </td>
-                        <td data-label="掃碼額度%">
-                          <LimitPercent
-                            percent={m.scanLimitPercent}
-                            used={m.mtdScanAmount}
-                            limit={m.scanLimit}
-                            label="掃碼"
-                          />
-                        </td>
+                        {isCurrentMonth ? (
+                          <>
+                            <td data-label="刷卡額度%">
+                              <LimitPercent
+                                percent={m.cardLimitPercent}
+                                used={m.mtdCardAmount}
+                                limit={m.cardLimit}
+                                label="刷卡"
+                              />
+                            </td>
+                            <td data-label="掃碼額度%">
+                              <LimitPercent
+                                percent={m.scanLimitPercent}
+                                used={m.mtdScanAmount}
+                                limit={m.scanLimit}
+                                label="掃碼"
+                              />
+                            </td>
+                          </>
+                        ) : null}
                         <td className="data-table-actions" data-label="操作">
                           <NeoButton size="xs" onClick={() => onOpenMerchant(m.id)}>
                             詳情 →

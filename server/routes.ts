@@ -40,6 +40,16 @@ import {
   getWeeklyAlertDigest,
 } from "./alertOversight.js";
 import {
+  addMonthsToYm,
+  defaultListMonthYm,
+  isYmCurrentMonth,
+  listSelectableMonthYms,
+  monthYmToLabel,
+  monthYmToSelectLabel,
+  parseMonthYmParam,
+} from "./calendarMonth.js";
+import { invalidateStatsCaches } from "./statsCache.js";
+import {
   getAdminDashboardCharts,
   getPersonalDashboardCharts,
   getLeaderDashboardCharts,
@@ -115,6 +125,7 @@ function parseSalesListSort(raw: unknown): SalesListSortKey {
 
 function deferImportPostProcessing(touchedMerchantIds: number[] | undefined) {
   if (!touchedMerchantIds?.length) return;
+  invalidateStatsCaches();
   setImmediate(() => {
     try {
       runImportPostProcessing(touchedMerchantIds);
@@ -325,9 +336,24 @@ apiRouter.post("/import/auto", importKeyMiddleware, upload.single("file"), (req,
 apiRouter.use(authMiddleware);
 
 apiRouter.get("/merchants", (req, res) => {
-  const merchants = listMerchantsForUser(req.user!.id, req.user!.role);
+  const selectableMonths = listSelectableMonthYms(db);
+  let monthYm = parseMonthYmParam(req.query.month) ?? defaultListMonthYm();
+  if (!selectableMonths.includes(monthYm)) {
+    monthYm = defaultListMonthYm();
+  }
+  const merchants = listMerchantsForUser(req.user!.id, req.user!.role, { viewYm: monthYm });
+  const prevYm = addMonthsToYm(monthYm, -1);
+  const isCurrentMonth = isYmCurrentMonth(monthYm);
   res.json({
     merchants,
+    monthYm,
+    monthLabel: monthYmToLabel(monthYm),
+    prevMonthLabel: monthYmToLabel(prevYm),
+    isCurrentMonth,
+    selectableMonths: selectableMonths.map((ym) => ({
+      ym,
+      label: monthYmToSelectLabel(ym),
+    })),
     rankMonth: getMerchantRankMonthLabel(),
     mtdLabel: getMtdThroughYesterdayLabel(),
     currentMonth: getCurrentMonthLabel(),

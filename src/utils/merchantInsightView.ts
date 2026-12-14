@@ -58,10 +58,13 @@ export function sortMerchantsForView<T extends InsightMerchant>(
         .filter((m) => m.hasUnreadAlert)
         .sort((a, b) => b.lastMonthAmount - a.lastMonthAmount || a.name.localeCompare(b.name, "zh-HK"));
     case "lastMonthAmount":
-    default:
+    default: {
+      const amount = (m: InsightMerchant & Partial<Pick<MerchantSummary, "viewMonthAmount">>) =>
+        m.viewMonthAmount ?? m.lastMonthAmount;
       return sorted.sort(
-        (a, b) => b.lastMonthAmount - a.lastMonthAmount || a.name.localeCompare(b.name, "zh-HK")
+        (a, b) => amount(b) - amount(a) || a.name.localeCompare(b.name, "zh-HK")
       );
+    }
   }
 }
 
@@ -88,6 +91,9 @@ export function normalizeMerchantSummary(row: MerchantSummary): MerchantSummary 
     unreadAlertPeriods: row.unreadAlertPeriods ?? [],
     status,
     hasUnreadAlert: row.hasUnreadAlert ?? false,
+    viewMonthAmount: row.viewMonthAmount ?? row.lastMonthAmount,
+    viewPrevMonthAmount: row.viewPrevMonthAmount ?? 0,
+    viewMomPercent: row.viewMomPercent ?? null,
   };
 }
 

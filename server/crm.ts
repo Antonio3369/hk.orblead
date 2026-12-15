@@ -8,7 +8,7 @@ import { getLeaderSalesUserIds } from "./leaderTeam.js";
 
 export const CRM_STAGES = ["待首次聯繫", "需求確認中", "待確認", "已成交", "停滯待激活"] as const;
 export const CRM_PRODUCTS = ["旺寶 AI", "掃碼點餐", "碼牌", "POS 機", "收銀系統"] as const;
-export const CRM_REGIONS = ["香港地區", "大陸地區"] as const;
+const CRM_REGION = "香港地區";
 const LOG_WAYS = ["首次拜訪", "上門拜訪", "電話"] as const;
 const LOG_RESULTS = ["順利", "有進展", "需關注"] as const;
 
@@ -355,7 +355,6 @@ export function createCrmLead(
     name?: unknown;
     phone?: unknown;
     contact?: unknown;
-    region?: unknown;
     products?: unknown;
     note?: unknown;
     stage?: unknown;
@@ -371,8 +370,7 @@ export function createCrmLead(
   const products = assertProducts(input.products);
   if (!photo || !photo.size) throw new CrmError(400, "請上傳現場照片");
 
-  const region = String(input.region ?? "香港地區");
-  if (!(CRM_REGIONS as readonly string[]).includes(region)) throw new CrmError(400, "請選擇地區");
+  const region = CRM_REGION;
   const stageRaw = String(input.stage ?? "待首次聯繫");
   const stage = (CRM_STAGES as readonly string[]).includes(stageRaw) ? stageRaw : "待首次聯繫";
   const nextOn = assertYmd(input.nextOn);

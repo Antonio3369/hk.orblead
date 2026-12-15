@@ -60,7 +60,6 @@ export interface CrmHome {
   today: string;
   stages: string[];
   products: string[];
-  regions: string[];
   assignees: CrmAssignee[];
   canTransfer: boolean;
 }
@@ -114,7 +113,6 @@ export async function createCrmLead(input: {
   name: string;
   phone: string;
   contact: string;
-  region: string;
   products: string[];
   note: string;
   stage: string;
@@ -127,7 +125,6 @@ export async function createCrmLead(input: {
   form.append("name", input.name);
   form.append("phone", input.phone);
   form.append("contact", input.contact);
-  form.append("region", input.region);
   form.append("products", JSON.stringify(input.products));
   form.append("note", input.note);
   form.append("stage", input.stage);

@@ -111,7 +111,6 @@ import {
 } from "./merchantInsights.js";
 import {
   CRM_PRODUCTS,
-  CRM_REGIONS,
   CRM_STAGES,
   CrmError,
   createCrmLead,
@@ -372,7 +371,6 @@ apiRouter.get("/crm", (req, res) => {
     ...home,
     stages: CRM_STAGES,
     products: CRM_PRODUCTS,
-    regions: CRM_REGIONS,
     assignees: req.user!.role === "admin" ? listAssignees() : [],
     canTransfer: req.user!.role === "admin",
   });

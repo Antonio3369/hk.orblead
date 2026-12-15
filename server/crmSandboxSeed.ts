@@ -160,9 +160,9 @@ export function seedSandboxCrm(): void {
   ).run(d, winnie, sam, addDaysYmd(today, -15), admin);
 
   const e = lead({
-    name: "深圳南山奶茶",
-    phone: "138 0000 2211",
-    region: "大陸地區",
+    name: "旺角奶茶",
+    phone: "6123 8800",
+    region: "香港地區",
     products: ["碼牌", "掃碼點餐"],
     note: "暫停，等裝修完",
     ownerId: winnie,
@@ -172,7 +172,7 @@ export function seedSandboxCrm(): void {
     createdOn: addDaysYmd(today, -30),
     contact: "王店長",
   });
-  photo(e, "深圳南山奶茶.jpg");
+  photo(e, "旺角奶茶.jpg");
   act(e, "錄入", addDaysYmd(today, -30), "新客錄入", "已錄入", null, winnie);
   act(e, "電話", addDaysYmd(today, -4), "裝修未完，先停", "需關注", addDaysYmd(today, -4), winnie);
 

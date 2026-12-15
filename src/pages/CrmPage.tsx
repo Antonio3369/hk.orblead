@@ -341,7 +341,6 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [contact, setContact] = useState("");
-  const [region, setRegion] = useState(home.regions[0] ?? "香港地區");
   const [products, setProducts] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [stage, setStage] = useState(home.stages[0] ?? "待首次聯繫");
@@ -363,7 +362,6 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
     setProducts([]);
     setNote("");
     setStage(home.stages[0] ?? "待首次聯繫");
-    setRegion(home.regions[0] ?? "香港地區");
     setNextOn("");
     setPhoto(null);
     if (photoRef.current) photoRef.current.value = "";
@@ -398,7 +396,6 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         name: name.trim(),
         phone: phone.trim(),
         contact: contact.trim(),
-        region,
         products,
         note: note.trim(),
         stage,
@@ -431,19 +428,6 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         聯繫電話
       </label>
       <input id="crm-phone" ref={phoneRef} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
-      <span className="crm-label">地區</span>
-      <div className="crm-chips">
-        {home.regions.map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={`crm-chip ${region === item ? "crm-chip--on" : ""}`}
-            onClick={() => setRegion(item)}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
       <div ref={productRef}>
         <span className="crm-label">意向產品</span>
         <div className="crm-chips">
@@ -725,7 +709,6 @@ function ProfileView({
         <section className="panel">
           <p>電話 {lead.phone}</p>
           <p>聯繫人 {lead.contact}</p>
-          <p>地區 {lead.region}</p>
           <p>產品 {lead.products.join("、")}</p>
           <p>備註 {lead.note || "—"}</p>
           <div className="crm-chips">

@@ -87,6 +87,10 @@ export function formatMd(ymd: string | null | undefined): string {
   return `${Number(parts[1])}/${Number(parts[2])}`;
 }
 
+export function fetchCrmDueCount(): Promise<number> {
+  return api<{ count: number }>("/crm/due-count").then((r) => r.count);
+}
+
 export function fetchCrmHome(): Promise<CrmHome> {
   return api<CrmHome>("/crm");
 }

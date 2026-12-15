@@ -831,6 +831,20 @@ body {
   height: 18px;
 }
 
+.sidebar-nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
 .sidebar-nav-item--active .sidebar-nav-icon {
   opacity: 1;
 }
@@ -6731,9 +6745,37 @@ body.shell-menu-open {
 }
 
 .crm-photo {
-  width: min(100%, 280px);
+  display: block;
+  width: min(100%, 360px);
+  height: 200px;
+  object-fit: cover;
+  background: var(--bg-subtle);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-light);
+}
+
+.crm-file {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.crm-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
 }
 
 .crm-board {

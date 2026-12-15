@@ -113,6 +113,7 @@ import {
   CRM_PRODUCTS,
   CRM_STAGES,
   CrmError,
+  countCrmDue,
   createCrmLead,
   getCrmHome,
   getCrmLead,
@@ -363,6 +364,10 @@ function sendCrmError(res: import("express").Response, err: unknown) {
   console.error("crm error:", err);
   res.status(500).json({ error: "操作失敗" });
 }
+
+apiRouter.get("/crm/due-count", (req, res) => {
+  res.json({ count: countCrmDue({ id: req.user!.id, role: req.user!.role }) });
+});
 
 apiRouter.get("/crm", (req, res) => {
   const actor = { id: req.user!.id, role: req.user!.role };

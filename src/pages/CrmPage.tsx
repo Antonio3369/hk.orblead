@@ -474,11 +474,13 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       ) : (
         <p className="crm-muted">歸屬人：{user?.displayName}（自動歸自己）</p>
       )}
-      <label className="crm-label" htmlFor="crm-photo">
-        現場照片
+      <span className="crm-label">現場照片</span>
+      <label className="crm-file" htmlFor="crm-photo">
+        {photo ? photo.name : "拍照或選擇現場照片"}
       </label>
       <input
         id="crm-photo"
+        className="crm-file-input"
         ref={photoRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
@@ -1000,6 +1002,7 @@ export function CrmPage() {
       .then((data) => {
         setHome(data);
         setError("");
+        window.dispatchEvent(new Event("crm-due-changed"));
       })
       .catch((err) => setError(err instanceof Error ? err.message : "載入失敗"));
   };

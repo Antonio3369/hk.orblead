@@ -245,6 +245,28 @@ export function listAssignees(): { id: number; displayName: string; role: UserRo
     .all() as unknown as { id: number; displayName: string; role: UserRole }[];
 }
 
+/** 側欄紅點：今天還沒跟的客戶，已成交和今天已跟的不算。 */
+export function countCrmDue(actor: CrmActor): number {
+  expireStaleDone();
+  const scope = visibleOwnerSql(actor);
+  const today = hkToday();
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) as c FROM crm_leads l
+       WHERE ${scope.sql}
+         AND l.stage != '已成交'
+         AND (l.done_on IS NULL OR l.done_on != ?)
+         AND (
+           (l.next_on IS NOT NULL AND TRIM(l.next_on) != '' AND l.next_on <= ?)
+           OR l.overdue = 1
+           OR l.stage = '停滯待激活'
+           OR (l.stage = '待首次聯繫' AND (l.next_on IS NULL OR TRIM(l.next_on) = ''))
+         )`
+    )
+    .get(...scope.params, today, today) as { c: number };
+  return row.c;
+}
+
 export function getCrmHome(actor: CrmActor): { leads: CrmLeadRow[]; monthFollows: number; today: string } {
   expireStaleDone();
   const scope = visibleOwnerSql(actor);

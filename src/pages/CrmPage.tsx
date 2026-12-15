@@ -335,7 +335,9 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const nameRef = useRef<HTMLInputElement>(null);
+  const contactRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const addressRef = useRef<HTMLInputElement>(null);
   const productRef = useRef<HTMLDivElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
@@ -376,9 +378,19 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       nameRef.current?.focus();
       return;
     }
+    if (!contact.trim()) {
+      setError("請填寫聯繫人");
+      contactRef.current?.focus();
+      return;
+    }
     if (!phone.trim()) {
       setError("請填寫聯繫電話");
       phoneRef.current?.focus();
+      return;
+    }
+    if (!address.trim()) {
+      setError("請填寫地址");
+      addressRef.current?.focus();
       return;
     }
     if (products.length === 0) {
@@ -397,7 +409,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       await createCrmLead({
         name: name.trim(),
         phone: phone.trim(),
-        address: address.trim() || undefined,
+        address: address.trim(),
         contact: contact.trim(),
         products,
         note: note.trim(),
@@ -426,7 +438,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       <label className="crm-label" htmlFor="crm-contact">
         聯繫人
       </label>
-      <input id="crm-contact" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="可留空" />
+      <input id="crm-contact" ref={contactRef} value={contact} onChange={(e) => setContact(e.target.value)} />
       <label className="crm-label" htmlFor="crm-phone">
         聯繫電話
       </label>
@@ -434,12 +446,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       <label className="crm-label" htmlFor="crm-address">
         地址
       </label>
-      <input
-        id="crm-address"
-        value={address}
-        onChange={(e) => setAddress(e.target.value)}
-        placeholder="可留空"
-      />
+      <input id="crm-address" ref={addressRef} value={address} onChange={(e) => setAddress(e.target.value)} />
       <div ref={productRef}>
         <span className="crm-label">意向產品</span>
         <div className="crm-chips">

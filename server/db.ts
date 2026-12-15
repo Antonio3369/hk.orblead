@@ -147,6 +147,7 @@ export function initSchema() {
   migrateLeaderFollowUpReadsTable();
   migrateAdminFollowUpReadsTable();
   migrateCrmTables();
+  migrateColumn("crm_leads", "address", "TEXT NOT NULL DEFAULT ''");
   initInsightSettings();
   initTxnDailySummarySchema();
 
@@ -265,6 +266,7 @@ function migrateCrmTables() {
       name TEXT NOT NULL,
       contact TEXT NOT NULL DEFAULT '—',
       phone TEXT NOT NULL,
+      address TEXT NOT NULL DEFAULT '',
       region TEXT NOT NULL,
       products TEXT NOT NULL,
       note TEXT NOT NULL DEFAULT '',

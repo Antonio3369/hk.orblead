@@ -5,6 +5,7 @@ export interface CrmLead {
   name: string;
   contact: string;
   phone: string;
+  address: string;
   region: string;
   products: string[];
   note: string;
@@ -116,6 +117,7 @@ export async function fetchCrmPhotoUrl(id: number): Promise<string> {
 export async function createCrmLead(input: {
   name: string;
   phone: string;
+  address?: string;
   contact: string;
   products: string[];
   note: string;
@@ -128,6 +130,7 @@ export async function createCrmLead(input: {
   const form = new FormData();
   form.append("name", input.name);
   form.append("phone", input.phone);
+  if (input.address) form.append("address", input.address);
   form.append("contact", input.contact);
   form.append("products", JSON.stringify(input.products));
   form.append("note", input.note);

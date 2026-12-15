@@ -34,6 +34,7 @@ export interface CrmLeadRow {
   name: string;
   contact: string;
   phone: string;
+  address: string;
   region: string;
   products: string[];
   note: string;
@@ -82,6 +83,7 @@ interface LeadDb {
   name: string;
   contact: string;
   phone: string;
+  address: string;
   region: string;
   products: string;
   note: string;
@@ -190,6 +192,7 @@ function mapLead(row: LeadDb): CrmLeadRow {
     name: row.name,
     contact: row.contact,
     phone: row.phone,
+    address: row.address ?? "",
     region: row.region,
     products,
     note: row.note,
@@ -214,7 +217,7 @@ function mapLead(row: LeadDb): CrmLeadRow {
 }
 
 const LEAD_SELECT = `
-  SELECT l.id, l.name, l.contact, l.phone, l.region, l.products, l.note,
+  SELECT l.id, l.name, l.contact, l.phone, l.address, l.region, l.products, l.note,
     l.owner_user_id, u.display_name as owner_name, l.stage, l.merchant_id,
     l.next_on, l.overdue, l.done_on, l.undo_json, l.created_on
   FROM crm_leads l
@@ -376,6 +379,7 @@ export function createCrmLead(
   input: {
     name?: unknown;
     phone?: unknown;
+    address?: unknown;
     contact?: unknown;
     products?: unknown;
     note?: unknown;
@@ -398,6 +402,7 @@ export function createCrmLead(
   const nextOn = assertYmd(input.nextOn);
   const ownerId = resolveOwner(actor, input.ownerUserId);
   const contact = String(input.contact ?? "").trim() || "—";
+  const address = String(input.address ?? "").trim();
   const note = String(input.note ?? "").trim();
   const today = hkToday();
 
@@ -406,13 +411,14 @@ export function createCrmLead(
     const ins = db
       .prepare(
         `INSERT INTO crm_leads
-         (name, contact, phone, region, products, note, owner_user_id, stage, next_on, overdue, created_on)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (name, contact, phone, address, region, products, note, owner_user_id, stage, next_on, overdue, created_on)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         name,
         contact,
         phone,
+        address,
         region,
         JSON.stringify(products),
         note,

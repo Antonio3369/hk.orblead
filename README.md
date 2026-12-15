@@ -108,7 +108,7 @@ npm start
 | 用户名 | 密码 | 角色 |
 |--------|------|------|
 | admin | admin123 | 管理员 |
-| zhangming | sales123 | 销售（张明） |
-| lifang | sales123 | 销售（李芳） |
+| sam | sales123 | 销售 |
+| winnie | sales123 | 销售 |
 
 生产环境请立即修改密码。

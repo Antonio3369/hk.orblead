@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { fetchCrmDueCount } from "@/api/crm";
 import { HomeEntryIconSvg } from "@/components/HomeEntryIcon";
 import { navItemLabel, type NavItem, type NavKey } from "@/config/navigation";
 import { BRAND } from "@/config/branding";
@@ -31,6 +33,15 @@ function NavIcon({ kind }: { kind: NavItem["icon"] }) {
       </svg>
     );
   }
+  if (kind === "crm") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M19 8v6M16 11h6" />
+      </svg>
+    );
+  }
   if (kind === "settings") {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
@@ -52,8 +63,29 @@ interface SidebarNavProps {
 
 export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: SidebarNavProps) {
   const { user } = useAuth();
+  const [dueCount, setDueCount] = useState(0);
   const mainItems = items.filter((i) => i.section === "main");
   const footerItems = items.filter((i) => i.section === "footer");
+
+  useEffect(() => {
+    if (!user) return;
+    let stop = false;
+    const load = () => {
+      fetchCrmDueCount()
+        .then((count) => {
+          if (!stop) setDueCount(count);
+        })
+        .catch(() => {
+          if (!stop) setDueCount(0);
+        });
+    };
+    load();
+    window.addEventListener("crm-due-changed", load);
+    return () => {
+      stop = true;
+      window.removeEventListener("crm-due-changed", load);
+    };
+  }, [user]);
 
   const renderItem = (item: NavItem) => (
     <button
@@ -69,6 +101,9 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
         <NavIcon kind={item.icon} />
       </span>
       <span className="sidebar-nav-label">{user ? navItemLabel(item, user.role) : item.label}</span>
+      {item.key === "crm" && dueCount > 0 ? (
+        <span className="sidebar-nav-badge">{dueCount > 99 ? "99+" : dueCount}</span>
+      ) : null}
     </button>
   );
 

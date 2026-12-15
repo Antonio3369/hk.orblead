@@ -109,6 +109,23 @@ import {
   summarizeMerchantInsights,
   type SalesListSortKey,
 } from "./merchantInsights.js";
+import {
+  CRM_PRODUCTS,
+  CRM_STAGES,
+  CrmError,
+  countCrmDue,
+  createCrmLead,
+  getCrmHome,
+  getCrmLead,
+  getCrmPhotoForUser,
+  listAssignees,
+  listVisibleTransfers,
+  logFollow,
+  quickFollow,
+  setLeadStage,
+  transferLeads,
+  undoQuickFollow,
+} from "./crm.js";
 
 function parseSalesListSort(raw: unknown): SalesListSortKey {
   const key = String(raw ?? "lastMonthAmount");
@@ -139,6 +156,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 
 const followUpUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 3 },
+});
+const crmPhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 });
 
 export const apiRouter = Router();
@@ -334,6 +355,133 @@ apiRouter.post("/import/auto", importKeyMiddleware, upload.single("file"), (req,
 });
 
 apiRouter.use(authMiddleware);
+
+function sendCrmError(res: import("express").Response, err: unknown) {
+  if (err instanceof CrmError) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
+  console.error("crm error:", err);
+  res.status(500).json({ error: "操作失敗" });
+}
+
+apiRouter.get("/crm/due-count", (req, res) => {
+  res.json({ count: countCrmDue({ id: req.user!.id, role: req.user!.role }) });
+});
+
+apiRouter.get("/crm", (req, res) => {
+  const actor = { id: req.user!.id, role: req.user!.role };
+  const home = getCrmHome(actor);
+  res.json({
+    ...home,
+    stages: CRM_STAGES,
+    products: CRM_PRODUCTS,
+    assignees: req.user!.role === "admin" ? listAssignees() : [],
+    canTransfer: req.user!.role === "admin",
+  });
+});
+
+apiRouter.get("/crm/transfers", (req, res) => {
+  res.json({ transfers: listVisibleTransfers({ id: req.user!.id, role: req.user!.role }) });
+});
+
+apiRouter.get("/crm/leads/:id", (req, res) => {
+  try {
+    res.json({ lead: getCrmLead({ id: req.user!.id, role: req.user!.role }, Number(req.params.id)) });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.get("/crm/photos/:id", (req, res) => {
+  const photo = getCrmPhotoForUser({ id: req.user!.id, role: req.user!.role }, Number(req.params.id));
+  if (!photo) {
+    res.status(404).json({ error: "照片不存在或無權查看" });
+    return;
+  }
+  const filePath = path.join(uploadDir, photo.storedName);
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ error: "文件不存在" });
+    return;
+  }
+  res.setHeader("Content-Type", photo.mimeType);
+  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(photo.originalName)}`);
+  fs.createReadStream(filePath).pipe(res);
+});
+
+apiRouter.post("/crm/leads", crmPhotoUpload.single("photo"), (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+    let products: unknown = body.products;
+    if (typeof products === "string") {
+      try {
+        products = JSON.parse(products);
+      } catch {
+        products = [];
+      }
+    }
+    const file = req.file;
+    const lead = createCrmLead(
+      { id: req.user!.id, role: req.user!.role },
+      { ...body, products },
+      file
+        ? { buffer: file.buffer, originalname: file.originalname, mimetype: file.mimetype, size: file.size }
+        : undefined
+    );
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/leads/:id/quick", (req, res) => {
+  try {
+    const lead = quickFollow({ id: req.user!.id, role: req.user!.role }, Number(req.params.id), req.body ?? {});
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/leads/:id/undo", (req, res) => {
+  try {
+    const lead = undoQuickFollow({ id: req.user!.id, role: req.user!.role }, Number(req.params.id));
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/leads/:id/stage", (req, res) => {
+  try {
+    const lead = setLeadStage(
+      { id: req.user!.id, role: req.user!.role },
+      Number(req.params.id),
+      (req.body as { stage?: unknown })?.stage
+    );
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/leads/:id/logs", (req, res) => {
+  try {
+    const lead = logFollow({ id: req.user!.id, role: req.user!.role }, Number(req.params.id), req.body ?? {});
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/transfers", (req, res) => {
+  try {
+    const result = transferLeads({ id: req.user!.id, role: req.user!.role }, req.body ?? {});
+    res.json(result);
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
 
 apiRouter.get("/merchants", (req, res) => {
   const selectableMonths = listSelectableMonthYms(db);

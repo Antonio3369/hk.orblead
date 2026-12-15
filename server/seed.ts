@@ -14,8 +14,6 @@ async function seed() {
     { username: "admin", password: "admin123", display_name: "管理员", role: "admin" },
     { username: "sam", password: "sales123", display_name: "Sam", role: "sales" },
     { username: "winnie", password: "sales123", display_name: "Winnie", role: "sales" },
-    { username: "zhangming", password: "sales123", display_name: "张明", role: "sales" },
-    { username: "lifang", password: "sales123", display_name: "李芳", role: "sales" },
   ];
 
   for (const u of users) {
@@ -44,8 +42,6 @@ async function seed() {
   console.log("  管理员  admin / admin123  （可上传数据、改预警规则）");
   console.log("  销售    sam / sales123");
   console.log("  销售    winnie / sales123");
-  console.log("  销售    zhangming / sales123");
-  console.log("  销售    lifang / sales123");
 }
 
 seed().catch(console.error);

@@ -18,6 +18,7 @@ import { TigerTeamSalesPage } from "@/pages/TigerTeamSalesPage";
 import { SalesOversightDetailPage, type SalesOversightContext } from "@/pages/SalesOversightDetailPage";
 import { UserCenterPage } from "@/pages/UserCenterPage";
 import { MerchantApplicationPage } from "@/pages/MerchantApplicationPage";
+import { CrmPage } from "@/pages/CrmPage";
 import { PageLoader } from "@/components/PageLoader";
 import type { MerchantListSortKey } from "@/api/client";
 import { getMainScrollTop, scrollMainTo, scrollMainToTop } from "@/utils/mainScroll";
@@ -34,7 +35,8 @@ type MainView =
   | "tigerTeam"
   | "leaderTeam"
   | "userCenter"
-  | "merchantApplications";
+  | "merchantApplications"
+  | "crm";
 
 type MerchantsView = {
   type: "merchants";
@@ -111,7 +113,8 @@ function activeNavFromView(view: View): NavKey | null {
     view.type === "leaderTeam" ||
     view.type === "admin" ||
     view.type === "userCenter" ||
-    view.type === "merchantApplications"
+    view.type === "merchantApplications" ||
+    view.type === "crm"
   ) {
     return view.type;
   }
@@ -267,6 +270,7 @@ function AppRoutes() {
     <AppLayout activeNav={activeNavFromView(view)} onNavigate={navigate}>
       {view.type === "userCenter" ? <UserCenterPage /> : null}
       {view.type === "merchantApplications" ? <MerchantApplicationPage /> : null}
+      {view.type === "crm" ? <CrmPage /> : null}
 
       {view.type === "tigerTeamSales" ? (
         <TigerTeamSalesPage

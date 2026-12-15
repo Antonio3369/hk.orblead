@@ -6508,3 +6508,378 @@ body.shell-menu-open {
     font-size: 10px;
   }
 }
+
+/* ─── 客戶跟進 CRM ─── */
+.crm-root .shell-main {
+  padding-bottom: 108px;
+}
+
+.crm-root--profile .shell-main {
+  padding-bottom: 40px;
+}
+
+.crm-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.crm-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.crm-kpi span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.crm-kpi strong {
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+
+.crm-card-list,
+.crm-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crm-card,
+.crm-acc-item,
+.crm-board-card {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.crm-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  align-items: center;
+}
+
+.crm-card-main,
+.crm-acc-head,
+.crm-board-card,
+.crm-plain-list button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.crm-card-actions,
+.crm-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.crm-done {
+  color: var(--success);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.crm-due {
+  color: var(--danger);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.crm-muted {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.crm-error {
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.crm-toast {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.crm-stage {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-light);
+  cursor: pointer;
+}
+
+.crm-stage:disabled {
+  cursor: default;
+}
+
+.crm-stage--won {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.crm-stage--confirm {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.crm-stage--need {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.crm-stage--stale {
+  color: var(--text-muted);
+}
+
+.crm-stage--current {
+  outline: 2px solid var(--primary);
+}
+
+.crm-form,
+.crm-modal-card,
+.crm-acc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crm-root input:not([type="checkbox"]):not([type="file"]),
+.crm-root textarea,
+.crm-root select,
+.crm-modal input:not([type="checkbox"]):not([type="file"]),
+.crm-modal textarea,
+.crm-modal select {
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.crm-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.crm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.crm-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.crm-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.crm-chip--on {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.crm-acc-head,
+.crm-acc-body {
+  padding: 12px;
+}
+
+.crm-acc-body {
+  border-top: 1px solid var(--border-light);
+}
+
+.crm-photo {
+  width: min(100%, 280px);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
+}
+
+.crm-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.crm-column {
+  background: var(--bg-subtle);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+}
+
+.crm-column h2 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.crm-board-card {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.crm-plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crm-plain-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.crm-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 18px;
+}
+
+.crm-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.crm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: end center;
+}
+
+.crm-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.crm-modal-card {
+  position: relative;
+  width: min(520px, 100%);
+  margin: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-lg);
+}
+
+.crm-modal-card h3 {
+  margin: 0 0 8px;
+}
+
+.crm-tabbar {
+  position: fixed;
+  z-index: 70;
+  left: var(--sidebar-width);
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+
+.crm-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.crm-tab svg {
+  width: 22px;
+  height: 22px;
+}
+
+.crm-tab--on {
+  color: var(--primary);
+}
+
+@media (max-width: 960px) {
+  .crm-tabbar {
+    left: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .crm-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .crm-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

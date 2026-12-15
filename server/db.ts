@@ -146,6 +146,7 @@ export function initSchema() {
   migrateLeaderTeamTable();
   migrateLeaderFollowUpReadsTable();
   migrateAdminFollowUpReadsTable();
+  migrateCrmTables();
   initInsightSettings();
   initTxnDailySummarySchema();
 
@@ -254,6 +255,65 @@ function migrateLeaderTeamTable() {
       PRIMARY KEY (leader_user_id, sales_user_id)
     );
     CREATE INDEX IF NOT EXISTS idx_leader_team_leader ON leader_team_members(leader_user_id);
+  `);
+}
+
+function migrateCrmTables() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS crm_leads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      contact TEXT NOT NULL DEFAULT '—',
+      phone TEXT NOT NULL,
+      region TEXT NOT NULL,
+      products TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      owner_user_id INTEGER NOT NULL REFERENCES users(id),
+      stage TEXT NOT NULL,
+      merchant_id INTEGER REFERENCES merchants(id),
+      next_on TEXT,
+      overdue INTEGER NOT NULL DEFAULT 0,
+      done_on TEXT,
+      undo_json TEXT,
+      created_on TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_crm_leads_owner ON crm_leads(owner_user_id);
+
+    CREATE TABLE IF NOT EXISTS crm_activities (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      way TEXT NOT NULL,
+      activity_on TEXT NOT NULL,
+      text TEXT NOT NULL,
+      result TEXT NOT NULL,
+      next_on TEXT,
+      actor_user_id INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_crm_activities_lead ON crm_activities(lead_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS crm_transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      from_user_id INTEGER NOT NULL REFERENCES users(id),
+      to_user_id INTEGER NOT NULL REFERENCES users(id),
+      note TEXT NOT NULL DEFAULT '',
+      transferred_on TEXT NOT NULL,
+      actor_user_id INTEGER NOT NULL REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_crm_transfers_lead ON crm_transfers(lead_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS crm_photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL REFERENCES crm_leads(id) ON DELETE CASCADE,
+      stored_name TEXT NOT NULL,
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_size INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }
 

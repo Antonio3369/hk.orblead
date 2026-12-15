@@ -401,8 +401,10 @@ export function createCrmLead(
   const stage = (CRM_STAGES as readonly string[]).includes(stageRaw) ? stageRaw : "待首次聯繫";
   const nextOn = assertYmd(input.nextOn);
   const ownerId = resolveOwner(actor, input.ownerUserId);
-  const contact = String(input.contact ?? "").trim() || "—";
+  const contact = String(input.contact ?? "").trim();
+  if (!contact) throw new CrmError(400, "請填寫聯繫人");
   const address = String(input.address ?? "").trim();
+  if (!address) throw new CrmError(400, "請填寫地址");
   const note = String(input.note ?? "").trim();
   const today = hkToday();
 

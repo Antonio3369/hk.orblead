@@ -19,6 +19,7 @@ export interface CrmLead {
   createdOn: string;
   photoId: number | null;
   followCount: number;
+  recent: { way: string; text: string; activityOn: string }[];
 }
 
 export interface CrmActivity {

@@ -48,6 +48,7 @@ export interface CrmLeadRow {
   createdOn: string;
   photoId: number | null;
   followCount: number;
+  recent: { way: string; text: string; activityOn: string }[];
 }
 
 export interface CrmActivityRow {
@@ -167,8 +168,8 @@ function syncNext(leadId: number, overdue?: number): void {
   db.prepare(`UPDATE crm_leads SET next_on = ?, overdue = ? WHERE id = ?`).run(next, flag, leadId);
 }
 
+/** 成交只清掉客戶目前的下次跟進。歷史跟進上的日期留著，撤銷成交時才能找回。 */
 function clearAllNext(leadId: number): void {
-  db.prepare(`UPDATE crm_activities SET next_on = NULL WHERE lead_id = ?`).run(leadId);
   db.prepare(`UPDATE crm_leads SET next_on = NULL, overdue = 0 WHERE id = ?`).run(leadId);
 }
 
@@ -203,6 +204,12 @@ function mapLead(row: LeadDb): CrmLeadRow {
     createdOn: row.created_on,
     photoId: photo?.id ?? null,
     followCount: activityCount(row.id),
+    recent: db
+      .prepare(
+        `SELECT way, text, activity_on as activityOn
+         FROM crm_activities WHERE lead_id = ? ORDER BY id DESC LIMIT 3`
+      )
+      .all(row.id) as unknown as { way: string; text: string; activityOn: string }[],
   };
 }
 
@@ -519,8 +526,9 @@ export function logFollow(
   const nextOn = assertYmd(input.nextOn);
   const row = loadLead(leadId, actor);
   requireWritable(actor, row);
+  if (row.stage === "已成交") throw new CrmError(400, "已成交客戶不用再推進");
   runTransaction(() => {
-    const nextStage = row.stage === "已成交" ? "已成交" : advanceStage(row.stage);
+    const nextStage = advanceStage(row.stage);
     insertActivity(leadId, way, text, result, nextOn, actor.id);
     insertStageChange(leadId, row.stage, nextStage, actor.id);
     db.prepare(`UPDATE crm_leads SET stage = ?, undo_json = NULL WHERE id = ?`).run(nextStage, leadId);

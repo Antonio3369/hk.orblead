@@ -58,6 +58,17 @@ function dueRank(lead: CrmLead, today: string): number {
   return 3;
 }
 
+/** 今天要處理的：約期到了、逾期、停滯、還沒約過的首次聯繫。已成交不進。今天剛跟過的留在原位，方便撤銷。 */
+function needsToday(lead: CrmLead, today: string): boolean {
+  if (lead.stage === "已成交") return false;
+  if (lead.doneOn === today) return true;
+  if (lead.nextOn && lead.nextOn <= today) return true;
+  if (lead.overdue) return true;
+  if (lead.stage === "停滯待激活") return true;
+  if (lead.stage === "待首次聯繫" && !lead.nextOn) return true;
+  return false;
+}
+
 function CrmPhoto({ id, alt }: { id: number | null; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -197,18 +208,18 @@ function TodayView({
 }) {
   const [quick, setQuick] = useState<{ lead: CrmLead; win: boolean } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
-  const cards = useMemo(() => {
+  const todayQueue = useMemo(() => {
     return home.leads
-      .filter((lead) => lead.stage !== "已成交")
+      .filter((lead) => needsToday(lead, home.today))
       .sort(
         (a, b) =>
           dueRank(a, home.today) - dueRank(b, home.today) ||
           (a.nextOn ?? "9999").localeCompare(b.nextOn ?? "9999") ||
           b.id - a.id
-      )
-      .slice(0, 4);
+      );
   }, [home]);
-  const dueCount = home.leads.filter((lead) => lead.stage !== "已成交" && dueRank(lead, home.today) < 3).length;
+  const cards = todayQueue.slice(0, 4);
+  const dueCount = todayQueue.length;
   const overdueCount = home.leads.filter(
     (lead) => lead.stage !== "已成交" && (lead.overdue || (lead.nextOn != null && lead.nextOn < home.today))
   ).length;
@@ -295,6 +306,11 @@ function TodayView({
                 {lead.name}
                 <span className="crm-muted">{lead.products.join("、")}</span>
               </button>
+              {lead.canUndo ? (
+                <button type="button" className="btn btn-sm" disabled={busy === lead.id} onClick={() => undo(lead)}>
+                  撤銷今天的成交
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -347,6 +363,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
     setProducts([]);
     setNote("");
     setStage(home.stages[0] ?? "待首次聯繫");
+    setRegion(home.regions[0] ?? "香港地區");
     setNextOn("");
     setPhoto(null);
     if (photoRef.current) photoRef.current.value = "";
@@ -551,6 +568,11 @@ function PoolView({
                   <p>電話 {lead.phone}</p>
                   <p>產品 {lead.products.join("、") || "—"}</p>
                   <p>跟進 {lead.followCount} 次 · 下次 {formatMd(lead.nextOn)}</p>
+                  {lead.recent.map((item, index) => (
+                    <p key={`${item.activityOn}-${index}`}>
+                      {formatMd(item.activityOn)} {item.way}：{item.text}
+                    </p>
+                  ))}
                   <CrmPhoto id={lead.photoId} alt={`${lead.name}現場照片`} />
                   <button type="button" className="btn btn-sm" onClick={() => onOpen(lead)}>
                     查看完整檔案
@@ -660,7 +682,7 @@ function ProfileView({
       onBack={onBack}
       backLabel={backLabel}
       actions={
-        canWrite ? (
+        canWrite && lead.stage !== "已成交" ? (
           <button type="button" className="btn btn-sm btn-primary" onClick={() => setLogOpen(true)}>
             + 記跟進
           </button>
@@ -836,6 +858,7 @@ function TransferView({ home, onChanged }: { home: CrmHome; onChanged: () => voi
                   onClick={() => {
                     setFromId(person.id);
                     setPicked([]);
+                    if (toId === person.id) setToId(0);
                   }}
                 >
                   {person.displayName}
@@ -895,7 +918,7 @@ function TransferView({ home, onChanged }: { home: CrmHome; onChanged: () => voi
               <button type="button" className="btn" onClick={() => setStep(1)}>
                 上一步
               </button>
-              <button type="button" className="btn btn-primary" disabled={!toId} onClick={() => setStep(3)}>
+              <button type="button" className="btn btn-primary" disabled={!toId || toId === fromId} onClick={() => setStep(3)}>
                 下一步
               </button>
             </div>

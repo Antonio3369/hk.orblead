@@ -6630,6 +6630,17 @@ body.shell-menu-open {
   font-size: 0.88rem;
 }
 
+.crm-phone-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.crm-copy-btn {
+  flex-shrink: 0;
+}
+
 .crm-toast {
   color: var(--success);
   font-weight: 700;

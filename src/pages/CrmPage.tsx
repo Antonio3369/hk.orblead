@@ -340,6 +340,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const photoRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
   const [products, setProducts] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -358,6 +359,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const reset = () => {
     setName("");
     setPhone("");
+    setAddress("");
     setContact("");
     setProducts([]);
     setNote("");
@@ -395,6 +397,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       await createCrmLead({
         name: name.trim(),
         phone: phone.trim(),
+        address: address.trim() || undefined,
         contact: contact.trim(),
         products,
         note: note.trim(),
@@ -428,6 +431,15 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         聯繫電話
       </label>
       <input id="crm-phone" ref={phoneRef} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+      <label className="crm-label" htmlFor="crm-address">
+        地址
+      </label>
+      <input
+        id="crm-address"
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+        placeholder="可留空"
+      />
       <div ref={productRef}>
         <span className="crm-label">意向產品</span>
         <div className="crm-chips">
@@ -618,6 +630,18 @@ function ProfileView({
   const [text, setText] = useState("");
   const [result, setResult] = useState(LOG_RESULTS[1]);
   const [nextOn, setNextOn] = useState("");
+  const [copyToast, setCopyToast] = useState("");
+
+  const copyPhone = async () => {
+    if (!lead?.phone) return;
+    try {
+      await navigator.clipboard.writeText(lead.phone);
+      setCopyToast("已複製");
+      window.setTimeout(() => setCopyToast(""), 2000);
+    } catch {
+      setError("無法複製電話");
+    }
+  };
 
   const reload = () => {
     fetchCrmLead(leadId)
@@ -707,9 +731,16 @@ function ProfileView({
         ))}
       </div>
       {error ? <p className="crm-error">{error}</p> : null}
+      {copyToast ? <p className="crm-toast">{copyToast}</p> : null}
       {tab === "overview" ? (
         <section className="panel">
-          <p>電話 {lead.phone}</p>
+          <p className="crm-phone-row">
+            <span>電話 {lead.phone}</span>
+            <button type="button" className="btn btn-sm btn-ghost crm-copy-btn" onClick={() => void copyPhone()} aria-label="複製電話">
+              複製
+            </button>
+          </p>
+          {lead.address?.trim() ? <p>地址 {lead.address.trim()}</p> : null}
           <p>聯繫人 {lead.contact}</p>
           <p>產品 {lead.products.join("、")}</p>
           <p>備註 {lead.note || "—"}</p>

@@ -507,7 +507,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
       />
       {error ? <p className="crm-error">{error}</p> : null}
-      <div className="crm-row">
+      <div className="crm-entry-bar" role="toolbar" aria-label="錄入操作">
         <button type="button" className="btn" onClick={reset} disabled={saving}>
           清空
         </button>
@@ -865,9 +865,24 @@ function TransferView({ home, onChanged }: { home: CrmHome; onChanged: () => voi
     }
   };
 
+  const exitWizard = () => {
+    setStep(0);
+    setPicked([]);
+    setNote("");
+    setError("");
+  };
+
   return (
     <>
       <section className="panel">
+        {step > 0 ? (
+          <button type="button" className="crm-sub-back" onClick={exitWizard}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+            返回移交列表
+          </button>
+        ) : null}
         <p className="crm-muted">第 {step + 1} / 4 步</p>
         {step === 0 ? (
           <>
@@ -1100,7 +1115,9 @@ export function CrmPage() {
   const backLabel = profile?.from === "board" ? "返回看板" : profile?.from === "pool" ? "返回線索" : "返回今天";
 
   return (
-    <div className={`crm-root ${profile ? "crm-root--profile" : ""}`}>
+    <div
+      className={`crm-root ${profile ? "crm-root--profile" : ""} ${!profile && tab === "entry" ? "crm-root--entry" : ""}`}
+    >
       {profile ? (
         <ProfileView
           leadId={profile.id}

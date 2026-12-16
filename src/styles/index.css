@@ -6722,6 +6722,7 @@ body.shell-menu-open {
 }
 
 .crm-chip {
+  position: relative;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
@@ -6737,6 +6738,22 @@ body.shell-menu-open {
   opacity: 0;
   width: 1px;
   height: 1px;
+}
+
+/* 自訂日期：勿讓 .crm-root input{width:100%} 把透明 date 撐寬整頁 */
+.crm-root .crm-chip input[type="date"],
+.crm-modal .crm-chip input[type="date"] {
+  position: absolute;
+  inset: 0 auto auto 0;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  max-width: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  pointer-events: auto;
 }
 
 .crm-chip--on {
@@ -6920,6 +6937,36 @@ body.shell-menu-open {
   color: var(--primary);
 }
 
+.crm-sub-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crm-sub-back svg {
+  flex-shrink: 0;
+}
+
+.crm-entry-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.crm-entry-bar .btn {
+  flex: 1;
+}
+
 @media (max-width: 960px) {
   .crm-tabbar {
     left: 0;
@@ -6927,6 +6974,28 @@ body.shell-menu-open {
 }
 
 @media (max-width: 720px) {
+  .crm-root {
+    overflow-x: clip;
+  }
+
+  .crm-root--entry .shell-main {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .crm-entry-bar {
+    position: fixed;
+    z-index: 75;
+    left: 0;
+    right: 0;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    padding: 10px var(--content-gutter) 10px;
+    background: rgba(255, 255, 255, 0.96);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  }
+
   .crm-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

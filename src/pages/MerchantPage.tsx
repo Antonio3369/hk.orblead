@@ -128,6 +128,7 @@ const USAGE_WARN_PERCENT = 75;
 interface MerchantPageProps {
   merchantId: number;
   onBack: () => void;
+  backLabel?: string;
 }
 
 const chartTooltipStyle = {
@@ -268,7 +269,7 @@ function MerchantLimitPanel({ profile }: { profile: MerchantLimitProfile }) {
   );
 }
 
-export function MerchantPage({ merchantId, onBack }: MerchantPageProps) {
+export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }: MerchantPageProps) {
   const [name, setName] = useState("");
   const [salesName, setSalesName] = useState("");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -329,7 +330,7 @@ export function MerchantPage({ merchantId, onBack }: MerchantPageProps) {
       title={name}
       subtitle={`商戶交易詳情 · 歸屬銷售：${salesName}`}
       onBack={onBack}
-      backLabel="返回列表"
+      backLabel={backLabel}
     >
       <div className="merchant-meta">
         <span className="alert-sales-tag">銷售 {salesName}</span>

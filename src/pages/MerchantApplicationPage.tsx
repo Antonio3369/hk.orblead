@@ -325,12 +325,14 @@ export function MerchantApplicationPage() {
 
   return (
     <div className="merchant-app-sheet">
-      <button type="button" className="crm-sub-back merchant-app-top-back" onClick={closeEditor}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-          <path d="M19 12H5M12 19l-7-7 7-7" />
-        </svg>
-        返回申請列表
-      </button>
+      <div className="merchant-app-top-nav">
+        <button type="button" className="crm-sub-back merchant-app-top-back" onClick={closeEditor}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+          返回申請列表
+        </button>
+      </div>
       <header className="merchant-app-banner">
         <div className="merchant-app-logo">
           <svg viewBox="0 0 24 24" aria-hidden>

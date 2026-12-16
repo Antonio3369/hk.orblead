@@ -6140,8 +6140,25 @@ body.shell-menu-open {
   color: #2c3440;
 }
 
-.merchant-app-top-back {
-  margin: 12px 14px 0;
+.merchant-app-top-nav {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .merchant-app-sheet {
+    padding-top: calc(56px + env(safe-area-inset-top, 0px));
+  }
+
+  .merchant-app-top-nav {
+    display: block;
+    padding: 10px var(--content-gutter) 4px;
+    padding-right: calc(56px + env(safe-area-inset-right, 0px));
+  }
+
+  .merchant-app-top-back {
+    margin: 0;
+    max-width: 100%;
+  }
 }
 
 .merchant-app-banner {
@@ -6988,6 +7005,19 @@ body.shell-menu-open {
 
   .crm-root--entry .shell-main {
     padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-content:has(.crm-root--entry) {
+    scroll-padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .crm-root--entry .crm-form label,
+  .crm-root--entry .crm-form input,
+  .crm-root--entry .crm-form textarea,
+  .crm-root--entry .crm-form select,
+  .crm-root--entry .crm-form .crm-next,
+  .crm-root--entry .crm-form .crm-file {
+    scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
 
   .crm-entry-bar {

@@ -507,6 +507,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
       />
       {error ? <p className="crm-error">{error}</p> : null}
+      <div className="crm-entry-bar-spacer" aria-hidden />
       <div className="crm-entry-bar" role="toolbar" aria-label="錄入操作">
         <button type="button" className="btn" onClick={reset} disabled={saving}>
           清空

@@ -88,6 +88,42 @@ function writeListScroll(from: ListScrollKey, y: number, cache: Partial<Record<L
   sessionStorage.setItem(listScrollStorageKey(from), String(y));
 }
 
+function merchantBackLabel(from: MerchantFrom): string {
+  switch (from) {
+    case "alerts":
+      return "返回預警";
+    case "merchants":
+      return "返回商戶列表";
+    case "cardFailures":
+      return "返回交易失敗";
+    case "mastercardRank":
+      return "返回萬事達排名";
+    case "overseasCards":
+      return "返回境外卡";
+    case "dashboard":
+      return "返回工作台";
+    case "tigerTeam":
+      return "返回飛虎隊";
+    case "leaderTeam":
+      return "返回我的團隊";
+    case "tigerTeamSales":
+    case "leaderTeamSales":
+      return "返回銷售詳情";
+    case "salesOversightDetail":
+      return "返回督辦詳情";
+    case "admin":
+      return "返回後臺";
+    case "userCenter":
+      return "返回用戶中心";
+    case "merchantApplications":
+      return "返回申請表";
+    case "crm":
+      return "返回客戶跟進";
+    default:
+      return "返回";
+  }
+}
+
 function activeNavFromView(view: View): NavKey | null {
   if (view.type === "merchant") {
     if (view.from === "alerts" || view.from === "salesOversightDetail") return "alerts";
@@ -365,7 +401,7 @@ function AppRoutes() {
       ) : null}
 
       {view.type === "merchant" ? (
-        <MerchantPage merchantId={view.id} onBack={backFromMerchant} />
+        <MerchantPage merchantId={view.id} onBack={backFromMerchant} backLabel={merchantBackLabel(view.from)} />
       ) : null}
 
       {view.type === "dashboard" ? (

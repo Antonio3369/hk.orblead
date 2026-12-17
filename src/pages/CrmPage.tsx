@@ -1075,7 +1075,7 @@ export function CrmPage() {
 
   if (!home) {
     return (
-      <AppShell title="客戶跟進" subtitle="銷售跟進" showBrandMark={false}>
+      <AppShell title="客戶跟進" subtitle="銷售跟進">
         {error ? <p className="crm-error">{error}</p> : <PageLoader />}
       </AppShell>
     );
@@ -1129,7 +1129,7 @@ export function CrmPage() {
           onChanged={reload}
         />
       ) : (
-        <AppShell title={title} subtitle={subtitle} showBrandMark={false}>
+        <AppShell title={title} subtitle={subtitle}>
           {body}
         </AppShell>
       )}

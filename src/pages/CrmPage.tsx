@@ -398,11 +398,6 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       productRef.current?.scrollIntoView({ block: "center" });
       return;
     }
-    if (!photo) {
-      setError("請上傳現場照片");
-      photoRef.current?.focus();
-      return;
-    }
     setSaving(true);
     setError("");
     try {
@@ -416,7 +411,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         stage,
         nextOn,
         ownerUserId: isAdmin ? ownerUserId : undefined,
-        photo,
+        photo: photo ?? undefined,
       });
       reset();
       setToast("已錄入");
@@ -493,7 +488,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       ) : (
         <p className="crm-muted">歸屬人：{user?.displayName}（自動歸自己）</p>
       )}
-      <span className="crm-label">現場照片</span>
+      <span className="crm-label">現場照片（選填）</span>
       <label className="crm-file" htmlFor="crm-photo">
         {photo ? photo.name : "拍照或選擇現場照片"}
       </label>
@@ -1095,7 +1090,7 @@ export function CrmPage() {
     );
   } else if (tab === "entry") {
     title = "線索錄入";
-    subtitle = "商戶名稱、電話、產品、現場照片缺一不可";
+    subtitle = "商戶名稱、聯繫人、電話、地址、意向產品缺一不可";
     body = <EntryView home={home} onSaved={reload} />;
   } else if (tab === "pool") {
     title = "線索池";

@@ -394,7 +394,6 @@ export function createCrmLead(
   const phone = String(input.phone ?? "").trim();
   if (!phone) throw new CrmError(400, "請填寫聯繫電話");
   const products = assertProducts(input.products);
-  if (!photo || !photo.size) throw new CrmError(400, "請上傳現場照片");
 
   const region = CRM_REGION;
   const stageRaw = String(input.stage ?? "待首次聯繫");
@@ -431,7 +430,7 @@ export function createCrmLead(
         today
       );
     leadId = Number(ins.lastInsertRowid);
-    savePhoto(leadId, photo);
+    if (photo?.size) savePhoto(leadId, photo);
     db.prepare(
       `INSERT INTO crm_activities
        (lead_id, way, activity_on, text, result, next_on, actor_user_id)

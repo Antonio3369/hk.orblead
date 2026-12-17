@@ -124,7 +124,7 @@ export async function createCrmLead(input: {
   stage: string;
   nextOn: string;
   ownerUserId?: number;
-  photo: File;
+  photo?: File;
 }): Promise<CrmLeadDetail> {
   const token = getToken();
   const form = new FormData();
@@ -137,7 +137,7 @@ export async function createCrmLead(input: {
   form.append("stage", input.stage);
   if (input.nextOn) form.append("nextOn", input.nextOn);
   if (input.ownerUserId) form.append("ownerUserId", String(input.ownerUserId));
-  form.append("photo", input.photo);
+  if (input.photo) form.append("photo", input.photo);
   const res = await fetch("/api/crm/leads", {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : {},

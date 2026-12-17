@@ -11,8 +11,6 @@ interface AppShellProps {
   backLabel?: string;
   /** 嵌入側欄佈局時使用較輕量的頁面頭部 */
   embedded?: boolean;
-  /** 無返回鈕時是否顯示藍色品牌圖標；預設顯示 */
-  showBrandMark?: boolean;
 }
 
 export function AppShell({
@@ -23,7 +21,6 @@ export function AppShell({
   onBack,
   backLabel = "返回",
   embedded = true,
-  showBrandMark = true,
 }: AppShellProps) {
   return (
     <div className={`app-shell ${embedded ? "app-shell--embedded" : ""}`}>
@@ -37,13 +34,6 @@ export function AppShell({
                 </svg>
                 {backLabel}
               </NeoButton>
-            ) : showBrandMark ? (
-              <div className="brand-mark" aria-hidden>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M3 3v18h18" />
-                  <path d="M7 16l3-4 3 2 5-7" />
-                </svg>
-              </div>
             ) : null}
             <div className="shell-titles">
               <h1>{title}</h1>

@@ -53,7 +53,8 @@ export function OverseasCardPage({ onOpenMerchant }: OverseasCardPageProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const isLeader = user?.role === "leader";
-  const showSalesFilter = isAdmin || isLeader;
+  const isManager = user?.role === "manager";
+  const showSalesFilter = isAdmin || isLeader || isManager;
   const [data, setData] = useState<OverseasCardOverview | null>(null);
   const [leaderTeam, setLeaderTeam] = useState<TigerTeamSalesRow[]>([]);
   const [salesFilter, setSalesFilter] = useState<SalesFilter>("all");
@@ -74,11 +75,18 @@ export function OverseasCardPage({ onOpenMerchant }: OverseasCardPageProps) {
   }, []);
 
   useEffect(() => {
-    if (!isLeader) return;
-    api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
-      .then((r) => setLeaderTeam(r.sales))
-      .catch(() => setLeaderTeam([]));
-  }, [isLeader]);
+    if (isLeader) {
+      api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
+        .then((r) => setLeaderTeam(r.sales))
+        .catch(() => setLeaderTeam([]));
+      return;
+    }
+    if (isManager) {
+      api<{ sales: TigerTeamSalesRow[] }>("/manager/scope")
+        .then((r) => setLeaderTeam(r.sales))
+        .catch(() => setLeaderTeam([]));
+    }
+  }, [isLeader, isManager]);
 
   const monthRank = useMemo(() => (data ? resolveMonthRank(data) : null), [data]);
 
@@ -160,7 +168,7 @@ export function OverseasCardPage({ onOpenMerchant }: OverseasCardPageProps) {
             value={salesFilter}
             onChange={setSalesFilter}
             ariaLabel="按所屬銷售篩選境外卡交易"
-            showLeaderOptions={isLeader}
+            showLeaderOptions={isLeader || isManager}
             showAdminOptions={isAdmin}
             leaderDisplayName={user?.displayName}
             leaderTeam={leaderTeam}

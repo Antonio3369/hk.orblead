@@ -1083,7 +1083,7 @@ export function CrmPage() {
     body = (
       <TodayView
         home={home}
-        team={user?.role === "admin" || user?.role === "leader"}
+        team={user?.role === "admin" || user?.role === "leader" || user?.role === "manager"}
         onOpen={(lead) => openProfile(lead, "today")}
         onChanged={reload}
       />

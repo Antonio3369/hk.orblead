@@ -202,7 +202,7 @@ export function listTigerTeamSales(salesUserIds?: number[]): TigerTeamSalesRow[]
          FROM users u
          LEFT JOIN leader_team_members m ON m.sales_user_id = u.id
          LEFT JOIN users lg ON lg.id = m.leader_user_id
-         WHERE u.id IN (${placeholders}) AND u.role = 'sales' AND COALESCE(u.enabled, 1) = 1
+         WHERE u.id IN (${placeholders}) AND u.role IN ('sales', 'leader') AND COALESCE(u.enabled, 1) = 1
          ORDER BY u.display_name`
       )
       .all(...salesUserIds) as typeof users;

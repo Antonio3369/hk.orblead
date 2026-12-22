@@ -11,7 +11,7 @@ if (!jwtSecret) {
 }
 const JWT_SECRET: string = jwtSecret;
 
-export type UserRole = "admin" | "sales" | "leader";
+export type UserRole = "admin" | "sales" | "leader" | "manager";
 
 export interface AuthUser {
   id: number;
@@ -83,6 +83,14 @@ export function adminOnly(req: Request, res: Response, next: NextFunction) {
 export function leaderOnly(req: Request, res: Response, next: NextFunction) {
   if (req.user?.role !== "leader") {
     res.status(403).json({ error: "需要主管權限" });
+    return;
+  }
+  next();
+}
+
+export function managerOnly(req: Request, res: Response, next: NextFunction) {
+  if (req.user?.role !== "manager") {
+    res.status(403).json({ error: "需要經理權限" });
     return;
   }
   next();

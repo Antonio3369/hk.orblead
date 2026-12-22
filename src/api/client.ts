@@ -5,7 +5,7 @@ export function stashLoginNotice(message: string) {
   sessionStorage.setItem(LOGIN_NOTICE_KEY, message);
 }
 
-export type UserRole = "admin" | "sales" | "leader";
+export type UserRole = "admin" | "sales" | "leader" | "manager";
 
 export interface AuthUser {
   id: number;

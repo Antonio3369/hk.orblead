@@ -5,6 +5,7 @@ import type { UserRole } from "./auth.js";
 import { db, runTransaction } from "./db.js";
 import { uploadDir } from "./followUp.js";
 import { getLeaderSalesUserIds } from "./leaderTeam.js";
+import { getManagerScopeSalesUserIds } from "./managerTeam.js";
 
 export const CRM_STAGES = ["待首次聯繫", "需求確認中", "待確認", "已成交", "停滯待激活"] as const;
 export const CRM_PRODUCTS = ["旺寶 AI", "掃碼點餐", "碼牌", "POS 機", "收銀系統"] as const;
@@ -126,6 +127,12 @@ function visibleOwnerSql(actor: CrmActor): { sql: string; params: number[] } {
   if (actor.role === "admin") return { sql: "1 = 1", params: [] };
   if (actor.role === "leader") {
     const ids = [actor.id, ...getLeaderSalesUserIds(actor.id)];
+    const marks = ids.map(() => "?").join(", ");
+    return { sql: `l.owner_user_id IN (${marks})`, params: ids };
+  }
+  if (actor.role === "manager") {
+    const ids = getManagerScopeSalesUserIds(actor.id);
+    if (ids.length === 0) return { sql: "1 = 0", params: [] };
     const marks = ids.map(() => "?").join(", ");
     return { sql: `l.owner_user_id IN (${marks})`, params: ids };
   }

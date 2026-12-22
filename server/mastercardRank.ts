@@ -1,6 +1,7 @@
 import { db } from "./db.js";
 import { getMastercardLifetimeWarnHkd, getMastercardLifetimeAlertHkd } from "./insightRules.js";
 import { getLeaderSalesUserIds } from "./leaderTeam.js";
+import { getManagerScopeSalesUserIds } from "./managerTeam.js";
 import { MASTERCARD_TXN_SQL } from "./paymentChannel.js";
 
 export const MASTERCARD_RANK_MIN_LIST_HKD = 1_000_000;
@@ -23,6 +24,12 @@ function merchantAccessClause(role: string, userId: number): { where: string; pa
   if (role === "admin") return { where: "", params: [] };
   if (role === "leader") {
     const ids = [userId, ...getLeaderSalesUserIds(userId)];
+    const placeholders = ids.map(() => "?").join(", ");
+    return { where: `WHERE m.sales_user_id IN (${placeholders})`, params: ids };
+  }
+  if (role === "manager") {
+    const ids = getManagerScopeSalesUserIds(userId);
+    if (ids.length === 0) return { where: "WHERE 1 = 0", params: [] };
     const placeholders = ids.map(() => "?").join(", ");
     return { where: `WHERE m.sales_user_id IN (${placeholders})`, params: ids };
   }

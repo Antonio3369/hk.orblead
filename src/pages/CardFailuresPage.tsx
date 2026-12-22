@@ -49,7 +49,8 @@ export function CardFailuresPage({
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const isLeader = user?.role === "leader";
-  const showSalesFilter = isAdmin || isLeader;
+  const isManager = user?.role === "manager";
+  const showSalesFilter = isAdmin || isLeader || isManager;
   const showSalesColumn = showSalesFilter;
   const [groups, setGroups] = useState<MerchantGroup[]>([]);
   const [leaderTeam, setLeaderTeam] = useState<TigerTeamSalesRow[]>([]);
@@ -79,11 +80,18 @@ export function CardFailuresPage({
   }, []);
 
   useEffect(() => {
-    if (!isLeader) return;
-    api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
-      .then((data) => setLeaderTeam(data.sales))
-      .catch(() => setLeaderTeam([]));
-  }, [isLeader]);
+    if (isLeader) {
+      api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+      return;
+    }
+    if (isManager) {
+      api<{ sales: TigerTeamSalesRow[] }>("/manager/scope")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+    }
+  }, [isLeader, isManager]);
 
   const adminSalesOptions = useMemo(() => {
     if (!isAdmin) return [];
@@ -132,7 +140,11 @@ export function CardFailuresPage({
   );
   const { latest: followUpLatest, refresh: refreshFollowUps } = useFollowUpLatest(followUpItems);
 
-  const pageTitle = isLeader ? "交易失敗（我的與團隊）" : "交易失敗";
+  const pageTitle = isManager
+    ? "交易失敗（管轄範圍）"
+    : isLeader
+      ? "交易失敗（我的與團隊）"
+      : "交易失敗";
 
   return (
     <AppShell
@@ -151,7 +163,7 @@ export function CardFailuresPage({
               value={salesFilter}
               onChange={setSalesFilter}
               ariaLabel="按所屬銷售篩選交易失敗"
-              showLeaderOptions={isLeader}
+              showLeaderOptions={isLeader || isManager}
               showAdminOptions={isAdmin}
               leaderDisplayName={user?.displayName}
               leaderTeam={leaderTeam}

@@ -125,7 +125,13 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
           <div className="sidebar-user-info">
             <span className="sidebar-user-name">{user?.displayName}</span>
             <span className="sidebar-user-role">
-              {user?.role === "admin" ? "管理員" : user?.role === "leader" ? "主管" : "銷售"}
+              {user?.role === "admin"
+                ? "管理員"
+                : user?.role === "manager"
+                  ? "經理"
+                  : user?.role === "leader"
+                    ? "主管"
+                    : "銷售"}
             </span>
           </div>
         </div>

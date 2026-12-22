@@ -7,6 +7,7 @@ import {
   viewMonthAmountRange,
 } from "./calendarMonth.js";
 import { getLeaderSalesUserIds, listLeaderTeamSales } from "./leaderTeam.js";
+import { getManagerScopeSalesUserIds } from "./managerTeam.js";
 import { listTigerTeamSales, type TigerTeamSalesRow } from "./tigerTeam.js";
 import { batchSalesTotalsForMonthYm } from "./salesMonthBatch.js";
 import { getCachedAdminDashboardCharts } from "./statsCache.js";
@@ -519,6 +520,7 @@ export function getMerchantRankMonthLabel(): string {
 
 function salesUserIdsForRole(role: string, userId: number): number[] | null {
   if (role === "admin") return null;
+  if (role === "manager") return getManagerScopeSalesUserIds(userId);
   if (role === "leader") return [userId, ...getLeaderSalesUserIds(userId)];
   return [userId];
 }
@@ -694,7 +696,9 @@ export function getDashboardHomeInsight(userId: number, role: string): SalesHome
   const merchants =
     role === "leader"
       ? listMerchantsForUser(userId, "sales")
-      : listMerchantsForUser(userId, role);
+      : role === "manager"
+        ? listMerchantsForUser(userId, "manager")
+        : listMerchantsForUser(userId, role);
   const mtdAmount = Math.round(merchants.reduce((sum, m) => sum + m.mtdAmount, 0) * 100) / 100;
   const lastMonthAmount = merchants.reduce((sum, m) => sum + m.lastMonthAmount, 0);
   const mtd = getMtdThroughYesterdayRange();
@@ -1453,6 +1457,28 @@ export function getPersonalDashboardCharts(
     monthCompare: getAdminMonthCompare(userId, role),
     merchantInsight: merchantInsightFromList(merchants),
     dailyMonthCross: getAdminDailyMonthCross(userId, role),
+  };
+}
+
+export function getManagerDashboardCharts(userId: number): AdminDashboardCharts {
+  const role = "manager";
+  const merchants = listMerchantsForUser(userId, role);
+  const merchantBoxOffice = merchantBoxOfficeFromList(merchants, 20);
+  const scopeIds = getManagerScopeSalesUserIds(userId);
+  const tigerRows = scopeIds.length > 0 ? listTigerTeamSales(scopeIds) : [];
+
+  return {
+    monthlyTrend: getMonthlyStats(userId, role, getRecentCalendarMonths(3), DASHBOARD_MONTHLY_OPTS),
+    monthCompare: getAdminMonthCompare(userId, role),
+    salesRanking: {
+      rankMonth: merchantBoxOffice.rankMonth,
+      orgLastMonthTotal: merchantBoxOffice.orgLastMonthTotal,
+      sales: getAdminSalesRankingFromRows(tigerRows, merchantBoxOffice.orgLastMonthTotal),
+    },
+    merchantInsight: merchantInsightFromList(merchants),
+    merchantBoxOffice,
+    dailyMonthCross: getAdminDailyMonthCross(userId, role),
+    salesIncrementRanking: getAdminSalesIncrementRankingFromRows(tigerRows),
   };
 }
 

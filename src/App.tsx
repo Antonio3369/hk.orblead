@@ -13,6 +13,7 @@ import { CardFailuresPage } from "@/pages/CardFailuresPage";
 import { MastercardRankPage } from "@/pages/MastercardRankPage";
 import { OverseasCardPage } from "@/pages/OverseasCardPage";
 import { LeaderTeamPage } from "@/pages/LeaderTeamPage";
+import { ManagerScopePage } from "@/pages/ManagerScopePage";
 import { TigerTeamPage } from "@/pages/TigerTeamPage";
 import { TigerTeamSalesPage } from "@/pages/TigerTeamSalesPage";
 import { SalesOversightDetailPage, type SalesOversightContext } from "@/pages/SalesOversightDetailPage";
@@ -34,6 +35,7 @@ type MainView =
   | "admin"
   | "tigerTeam"
   | "leaderTeam"
+  | "managerScope"
   | "userCenter"
   | "merchantApplications"
   | "crm";
@@ -43,7 +45,7 @@ type MerchantsView = {
   viewSort?: MerchantListSortKey;
   salesFilter?: SalesFilter;
 };
-type TeamSalesFrom = "tigerTeamSales" | "leaderTeamSales";
+type TeamSalesFrom = "tigerTeamSales" | "leaderTeamSales" | "managerScopeSales";
 type MerchantFrom = MainView | MerchantsView["type"] | TeamSalesFrom | "salesOversightDetail";
 
 type View =
@@ -106,8 +108,11 @@ function merchantBackLabel(from: MerchantFrom): string {
       return "返回飛虎隊";
     case "leaderTeam":
       return "返回我的團隊";
+    case "managerScope":
+      return "返回管轄範圍";
     case "tigerTeamSales":
     case "leaderTeamSales":
+    case "managerScopeSales":
       return "返回銷售詳情";
     case "salesOversightDetail":
       return "返回督辦詳情";
@@ -133,10 +138,12 @@ function activeNavFromView(view: View): NavKey | null {
     if (view.from === "overseasCards") return "overseasCards";
     if (view.from === "tigerTeamSales") return "tigerTeam";
     if (view.from === "leaderTeamSales") return "leaderTeam";
+    if (view.from === "managerScopeSales") return "managerScope";
     return "merchants";
   }
   if (view.type === "tigerTeamSales") return "tigerTeam";
   if (view.type === "leaderTeamSales") return "leaderTeam";
+  if (view.type === "managerScopeSales") return "managerScope";
   if (view.type === "salesOversightDetail") return "alerts";
   if (
     view.type === "dashboard" ||
@@ -147,6 +154,7 @@ function activeNavFromView(view: View): NavKey | null {
     view.type === "overseasCards" ||
     view.type === "tigerTeam" ||
     view.type === "leaderTeam" ||
+    view.type === "managerScope" ||
     view.type === "admin" ||
     view.type === "userCenter" ||
     view.type === "merchantApplications" ||
@@ -262,6 +270,8 @@ function AppRoutes() {
       setView({ type: "tigerTeamSales", salesUserId });
     } else if (from === "leaderTeamSales" && salesUserId) {
       setView({ type: "leaderTeamSales", salesUserId });
+    } else if (from === "managerScopeSales" && salesUserId) {
+      setView({ type: "managerScopeSales", salesUserId });
     } else if (from === "alerts") {
       setView({ type: "alerts" });
     } else if (from === "merchants") {
@@ -327,10 +337,29 @@ function AppRoutes() {
         />
       ) : null}
 
+      {view.type === "managerScopeSales" ? (
+        <TigerTeamSalesPage
+          salesUserId={view.salesUserId}
+          apiPathPrefix="/manager/scope"
+          scopeLabel="管轄範圍"
+          backLabel="返回管轄範圍"
+          onBack={() => setView({ type: "managerScope" })}
+          onOpenMerchant={(id) => openMerchant(id, "managerScopeSales", view.salesUserId)}
+        />
+      ) : null}
+
       {view.type === "leaderTeam" && user.role === "leader" ? (
         <LeaderTeamPage
           onOpenSales={(salesUserId) => setView({ type: "leaderTeamSales", salesUserId })}
           onOpenMerchant={(id) => openMerchant(id, "leaderTeam")}
+          onOpenMerchants={openMerchants}
+        />
+      ) : null}
+
+      {view.type === "managerScope" && user.role === "manager" ? (
+        <ManagerScopePage
+          onOpenSales={(salesUserId) => setView({ type: "managerScopeSales", salesUserId })}
+          onOpenMerchant={(id) => openMerchant(id, "managerScope")}
           onOpenMerchants={openMerchants}
         />
       ) : null}

@@ -10,6 +10,7 @@ export type NavKey =
   | "overseasCards"
   | "tigerTeam"
   | "leaderTeam"
+  | "managerScope"
   | "admin"
   | "userCenter"
   | "merchantApplications"
@@ -27,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "工作台", icon: "dashboard", section: "main" },
   { key: "tigerTeam", label: "飛虎隊", icon: "tiger", section: "main", roles: ["admin"] },
   { key: "leaderTeam", label: "我的團隊", icon: "team", section: "main", roles: ["leader"] },
+  { key: "managerScope", label: "管轄範圍", icon: "team", section: "main", roles: ["manager"] },
   { key: "merchants", label: "商戶列表", icon: "merchants", section: "main" },
   { key: "merchantApplications", label: "商戶申請表", icon: "application", section: "main" },
   { key: "crm", label: "客戶跟進", icon: "crm", section: "main" },
@@ -45,6 +47,7 @@ export function navItemsForRole(role: UserRole): NavItem[] {
 export function merchantsNavLabel(role: UserRole): string {
   if (role === "admin") return "全部商戶";
   if (role === "leader") return "我的與團隊商戶";
+  if (role === "manager") return "管轄範圍商戶";
   return "我的商戶";
 }
 

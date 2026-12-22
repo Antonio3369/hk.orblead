@@ -76,13 +76,19 @@ export function DashboardPage({
   }, []);
 
   useEffect(() => {
-    if (user?.role !== "leader") {
-      setTeamSales([]);
+    if (user?.role === "leader") {
+      api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
+        .then((res) => setTeamSales(res.sales))
+        .catch(() => setTeamSales([]));
       return;
     }
-    api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
-      .then((res) => setTeamSales(res.sales))
-      .catch(() => setTeamSales([]));
+    if (user?.role === "manager") {
+      api<{ sales: TigerTeamSalesRow[] }>("/manager/scope")
+        .then((res) => setTeamSales(res.sales))
+        .catch(() => setTeamSales([]));
+      return;
+    }
+    setTeamSales([]);
   }, [user?.role]);
 
   useEffect(() => {
@@ -91,12 +97,24 @@ export function DashboardPage({
 
   const isAdmin = user?.role === "admin";
   const isLeader = user?.role === "leader";
-  const isPersonalDashboard = user?.role === "sales" || isLeader;
-  const teamMerchantsLabel = isLeader ? merchantsNavLabel("leader") : "我的商戶";
+  const isManager = user?.role === "manager";
+  const isPersonalDashboard = user?.role === "sales" || isLeader || isManager;
+  const teamMerchantsLabel = isManager
+    ? merchantsNavLabel("manager")
+    : isLeader
+      ? merchantsNavLabel("leader")
+      : "我的商戶";
 
   const narrative = useMemo(() => {
     if (!user) return null;
-    const role = user.role === "admin" ? "admin" : user.role === "leader" ? "leader" : "sales";
+    const role =
+      user.role === "admin"
+        ? "admin"
+        : user.role === "leader"
+          ? "leader"
+          : user.role === "manager"
+            ? "leader"
+            : "sales";
     const charts = isAdmin ? overview.adminCharts : overview.personalCharts;
     const monthCompare = charts?.monthCompare;
     const buckets = charts?.merchantInsight?.buckets;
@@ -110,7 +128,7 @@ export function DashboardPage({
         monthCompare
       ),
       buckets,
-      teamUnread: isLeader
+      teamUnread: isLeader || isManager
         ? teamSales.map((s) => ({ displayName: s.displayName, unreadAlerts: s.unreadAlerts }))
         : undefined,
     });
@@ -118,6 +136,7 @@ export function DashboardPage({
     user,
     isAdmin,
     isLeader,
+    isManager,
     overview.adminCharts,
     overview.personalCharts,
     overview.homeInsight,
@@ -130,9 +149,11 @@ export function DashboardPage({
       subtitle={
         user?.role === "admin"
           ? `${BRAND.companyName} · 管理員`
-          : user?.role === "leader"
-            ? `${BRAND.companyName} · 主管 · ${user?.displayName}`
-            : `${BRAND.companyName} · ${user?.displayName}`
+          : user?.role === "manager"
+            ? `${BRAND.companyName} · 經理 · ${user?.displayName}`
+            : user?.role === "leader"
+              ? `${BRAND.companyName} · 主管 · ${user?.displayName}`
+              : `${BRAND.companyName} · ${user?.displayName}`
       }
     >
       {isAdmin && overview.alertDigest && overview.alertDigest.total > 0 ? (

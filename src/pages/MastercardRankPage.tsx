@@ -53,7 +53,8 @@ export function MastercardRankPage({ onOpenMerchant }: MastercardRankPageProps) 
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const isLeader = user?.role === "leader";
-  const showSalesFilter = isAdmin || isLeader;
+  const isManager = user?.role === "manager";
+  const showSalesFilter = isAdmin || isLeader || isManager;
   const [merchants, setMerchants] = useState<MerchantMastercardRankRow[]>([]);
   const [warnThreshold, setWarnThreshold] = useState(MASTERCARD_LIFETIME_WARN_HKD);
   const [alertThreshold, setAlertThreshold] = useState(MASTERCARD_LIFETIME_ALERT_HKD);
@@ -80,11 +81,18 @@ export function MastercardRankPage({ onOpenMerchant }: MastercardRankPageProps) 
   }, []);
 
   useEffect(() => {
-    if (!isLeader) return;
-    api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
-      .then((data) => setLeaderTeam(data.sales))
-      .catch(() => setLeaderTeam([]));
-  }, [isLeader]);
+    if (isLeader) {
+      api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+      return;
+    }
+    if (isManager) {
+      api<{ sales: TigerTeamSalesRow[] }>("/manager/scope")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+    }
+  }, [isLeader, isManager]);
 
   const adminSalesOptions = useMemo(() => {
     if (!isAdmin) return [];
@@ -142,7 +150,7 @@ export function MastercardRankPage({ onOpenMerchant }: MastercardRankPageProps) 
               value={salesFilter}
               onChange={setSalesFilter}
               ariaLabel="按所屬銷售篩選 Mastercard 排名"
-              showLeaderOptions={isLeader}
+              showLeaderOptions={isLeader || isManager}
               showAdminOptions={isAdmin}
               leaderDisplayName={user?.displayName}
               leaderTeam={leaderTeam}

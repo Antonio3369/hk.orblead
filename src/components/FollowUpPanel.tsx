@@ -194,7 +194,8 @@ export function FollowUpPanel({
     user?.role === "leader" &&
     ownerSalesUserId != null &&
     ownerSalesUserId !== user.id;
-  const readOnly = viewOnly || user?.role === "admin" || isTeamFollowUp;
+  const readOnly =
+    viewOnly || user?.role === "admin" || user?.role === "manager" || isTeamFollowUp;
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<FollowUp[]>([]);
   const [actionText, setActionText] = useState("");

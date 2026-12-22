@@ -35,7 +35,8 @@ export function AlertsPage({
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const isLeader = user?.role === "leader";
-  const showSalesFilter = isAdmin || isLeader;
+  const isManager = user?.role === "manager";
+  const showSalesFilter = isAdmin || isLeader || isManager;
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [leaderTeam, setLeaderTeam] = useState<TigerTeamSalesRow[]>([]);
   const [periodFilter, setPeriodFilter] = useState<"" | "week" | "month">("");
@@ -90,11 +91,18 @@ export function AlertsPage({
   }, [isAdmin, adminView, periodFilter, alerts]);
 
   useEffect(() => {
-    if (!isLeader) return;
-    api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
-      .then((data) => setLeaderTeam(data.sales))
-      .catch(() => setLeaderTeam([]));
-  }, [isLeader]);
+    if (isLeader) {
+      api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+      return;
+    }
+    if (isManager) {
+      api<{ sales: TigerTeamSalesRow[] }>("/manager/scope")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+    }
+  }, [isLeader, isManager]);
 
   const adminSalesOptions = useMemo(() => {
     if (!isAdmin) return [];
@@ -144,7 +152,7 @@ export function AlertsPage({
   return (
     <AppShell
       title="交易預警"
-      subtitle={`${user?.displayName} · ${unread} 條未跟進 / 共 ${total} 條${isLeader ? " · 團隊範圍" : ""}${filterHint}`}
+      subtitle={`${user?.displayName} · ${unread} 條未跟進 / 共 ${total} 條${isLeader || isManager ? " · 管轄範圍" : ""}${filterHint}`}
     >
       <section className="panel">
         <div className="panel-head">
@@ -214,7 +222,7 @@ export function AlertsPage({
                   value={salesFilter}
                   onChange={setSalesFilter}
                   ariaLabel="按所屬銷售篩選預警"
-                  showLeaderOptions={isLeader}
+                  showLeaderOptions={isLeader || isManager}
                   showAdminOptions={isAdmin}
                   leaderDisplayName={user?.displayName}
                   leaderTeam={leaderTeam}
@@ -240,7 +248,7 @@ export function AlertsPage({
               currentUserId={user?.id}
               showAdminRepliedTab={isAdmin || isLeader}
               showLeaderReadTab={isLeader}
-              showSalesTag={isAdmin || isLeader}
+              showSalesTag={isAdmin || isLeader || isManager}
               showProgressSteps={isAdmin || isLeader}
               showLeaderProgress={isAdmin}
               onOpenMerchant={onOpenMerchant}

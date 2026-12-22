@@ -1,5 +1,6 @@
 import { db } from "./db.js";
 import { getLeaderSalesUserIds } from "./leaderTeam.js";
+import { getManagerScopeSalesUserIds } from "./managerTeam.js";
 import { OVERSEAS_CARD_TXN_SQL, SUCCESS_CONSUMPTION_TXN_SQL } from "./paymentChannel.js";
 
 export const OVERSEAS_MONTH_RANK_LIMIT = 10;
@@ -64,6 +65,12 @@ function merchantAccessClause(role: string, userId: number, alias = "m"): { clau
   if (role === "admin") return { clause: "", params: [] };
   if (role === "leader") {
     const ids = [userId, ...getLeaderSalesUserIds(userId)];
+    const placeholders = ids.map(() => "?").join(", ");
+    return { clause: `AND ${alias}.sales_user_id IN (${placeholders})`, params: ids };
+  }
+  if (role === "manager") {
+    const ids = getManagerScopeSalesUserIds(userId);
+    if (ids.length === 0) return { clause: "AND 1 = 0", params: [] };
     const placeholders = ids.map(() => "?").join(", ");
     return { clause: `AND ${alias}.sales_user_id IN (${placeholders})`, params: ids };
   }

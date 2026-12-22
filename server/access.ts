@@ -1,5 +1,6 @@
 import type { UserRole } from "./auth.js";
 import { leaderCanAccessSales } from "./leaderTeam.js";
+import { managerCanAccessSales } from "./managerTeam.js";
 
 /** 查看商戶（管理員全部；主管含團隊；銷售僅本人） */
 export function canReadMerchant(
@@ -11,6 +12,9 @@ export function canReadMerchant(
   if (merchantSalesUserId === userId) return true;
   if (role === "leader" && merchantSalesUserId != null) {
     return leaderCanAccessSales(userId, merchantSalesUserId);
+  }
+  if (role === "manager" && merchantSalesUserId != null) {
+    return managerCanAccessSales(userId, merchantSalesUserId);
   }
   return false;
 }

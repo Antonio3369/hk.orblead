@@ -38,7 +38,7 @@ export function initSchema() {
       username TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       display_name TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'sales' CHECK(role IN ('admin', 'sales', 'leader')),
+      role TEXT NOT NULL DEFAULT 'sales' CHECK(role IN ('admin', 'sales', 'leader', 'manager')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -143,7 +143,9 @@ export function initSchema() {
   backfillTransactionPaymentChannel();
   db.prepare(`UPDATE users SET enabled = 1 WHERE enabled IS NULL`).run();
   migrateUsersLeaderRole();
+  migrateUsersManagerRole();
   migrateLeaderTeamTable();
+  migrateManagerScopeTables();
   migrateLeaderFollowUpReadsTable();
   migrateAdminFollowUpReadsTable();
   migrateCrmTables();
@@ -233,7 +235,37 @@ function migrateUsersLeaderRole() {
         username TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
         display_name TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'sales' CHECK(role IN ('admin', 'sales', 'leader')),
+        role TEXT NOT NULL DEFAULT 'sales' CHECK(role IN ('admin', 'sales', 'leader', 'manager')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        enabled INTEGER NOT NULL DEFAULT 1,
+        email TEXT
+      );
+      INSERT INTO users_mig (id, username, password_hash, display_name, role, created_at, enabled, email)
+        SELECT id, username, password_hash, display_name, role, created_at, COALESCE(enabled, 1), email FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_mig RENAME TO users;
+    `);
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
+  }
+}
+
+/** 已有庫的 users 表 CHECK 不含 manager，需重建表 */
+function migrateUsersManagerRole() {
+  const row = db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'`)
+    .get() as { sql: string } | undefined;
+  if (!row?.sql || row.sql.includes("'manager'")) return;
+
+  db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    db.exec(`
+      CREATE TABLE users_mig (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'sales' CHECK(role IN ('admin', 'sales', 'leader', 'manager')),
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         enabled INTEGER NOT NULL DEFAULT 1,
         email TEXT
@@ -256,6 +288,24 @@ function migrateLeaderTeamTable() {
       PRIMARY KEY (leader_user_id, sales_user_id)
     );
     CREATE INDEX IF NOT EXISTS idx_leader_team_leader ON leader_team_members(leader_user_id);
+  `);
+}
+
+function migrateManagerScopeTables() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS manager_leaders (
+      manager_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      leader_user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (manager_user_id, leader_user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_manager_leaders_manager ON manager_leaders(manager_user_id);
+
+    CREATE TABLE IF NOT EXISTS manager_direct_sales (
+      manager_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      sales_user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (manager_user_id, sales_user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_manager_direct_sales_manager ON manager_direct_sales(manager_user_id);
   `);
 }
 

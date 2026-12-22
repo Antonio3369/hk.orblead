@@ -35,7 +35,7 @@ async function main() {
     username: string,
     password: string,
     displayName: string,
-    role: "admin" | "sales" | "leader"
+    role: "admin" | "sales" | "leader" | "manager"
   ) {
     const hash = await hashPassword(password);
     db.prepare(
@@ -46,6 +46,7 @@ async function main() {
   await seedUser("admin", "admin123", "管理员", "admin");
   await seedUser("sam202512", "sales123", "Sam", "leader");
   await seedUser("Winnie202512", "sales123", "Winnie", "sales");
+  await seedUser("mgr202512", "sales123", "Alex經理", "manager");
 
   const seedXlsx = fs.existsSync(SAM_XLSX) ? SAM_XLSX : fs.existsSync(ORG_XLSX) ? ORG_XLSX : "";
   const samId = (db.prepare(`SELECT id FROM users WHERE username = 'sam202512'`).get() as { id: number }).id;
@@ -83,6 +84,10 @@ async function main() {
       .get(samId) as { amt: number; cnt: number; mc: number };
   }
 
+  const mgrId = (db.prepare(`SELECT id FROM users WHERE username = 'mgr202512'`).get() as { id: number }).id;
+  const { setManagerScope } = await import("../server/managerTeam.js");
+  setManagerScope(mgrId, [samId], [winnieId]);
+
   const { seedSandboxCrm } = await import("../server/crmSandboxSeed.js");
   seedSandboxCrm();
 
@@ -94,7 +99,8 @@ async function main() {
   }
   console.log("\n登录账号:");
   console.log("  admin / admin123  （可导入数据）");
-  console.log("  sam202512 / sales123  （查看工作台）");
+  console.log("  sam202512 / sales123  （主管）");
+  console.log("  mgr202512 / sales123  （經理 · 管轄 Sam 與 Winnie）");
   console.log("\n启动看板: http://localhost:3090\n");
 }
 

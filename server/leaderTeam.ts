@@ -97,6 +97,7 @@ export function setLeaderTeamMembers(leaderId: number, salesUserIds: number[]) {
       `INSERT INTO leader_team_members (leader_user_id, sales_user_id) VALUES (?, ?)`
     );
     for (const sid of unique) {
+      db.prepare(`DELETE FROM manager_direct_sales WHERE sales_user_id = ?`).run(sid);
       insert.run(leaderId, sid);
     }
   });

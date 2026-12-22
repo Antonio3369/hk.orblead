@@ -1,5 +1,6 @@
 import { db } from "../db.js";
 import { leaderCanAccessSales } from "../leaderTeam.js";
+import { managerCanAccessSales } from "../managerTeam.js";
 import type { UserRole } from "../auth.js";
 import {
   applicationIssues,
@@ -44,6 +45,7 @@ function mapRow(row: DbRow, viewerId: number, role: UserRole): ApplicationRow {
 export function canReadApplication(role: UserRole, viewerId: number, ownerUserId: number): boolean {
   if (role === "admin" || viewerId === ownerUserId) return true;
   if (role === "leader") return leaderCanAccessSales(viewerId, ownerUserId);
+  if (role === "manager") return managerCanAccessSales(viewerId, ownerUserId);
   return false;
 }
 

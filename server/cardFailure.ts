@@ -3,6 +3,7 @@
 import { db } from "./db.js";
 import { failureRefKey } from "./followUp.js";
 import { getLeaderSalesUserIds } from "./leaderTeam.js";
+import { getManagerScopeSalesUserIds } from "./managerTeam.js";
 
 export const FAILURE_WINDOW_DAYS = 3;
 
@@ -68,6 +69,12 @@ function failureAccessClause(
   if (role === "admin") return { clause: "", params: [] };
   if (role === "leader") {
     const ids = [userId, ...getLeaderSalesUserIds(userId)];
+    const placeholders = ids.map(() => "?").join(", ");
+    return { clause: `AND ${alias}.sales_user_id IN (${placeholders})`, params: ids };
+  }
+  if (role === "manager") {
+    const ids = getManagerScopeSalesUserIds(userId);
+    if (ids.length === 0) return { clause: "AND 1 = 0", params: [] };
     const placeholders = ids.map(() => "?").join(", ");
     return { clause: `AND ${alias}.sales_user_id IN (${placeholders})`, params: ids };
   }

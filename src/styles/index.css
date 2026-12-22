@@ -4746,6 +4746,11 @@ body.modal-scroll-lock {
   color: #1d4ed8;
 }
 
+.role-tag--manager {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .role-tag--leader {
   background: #dcfce7;
   color: #15803d;

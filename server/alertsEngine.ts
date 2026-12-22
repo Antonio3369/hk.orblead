@@ -1,6 +1,7 @@
 import { db, runTransaction } from "./db.js";
 import { getPeriodChange, formatChangePercent, type PeriodType } from "./analytics.js";
 import { getLeaderSalesUserIds } from "./leaderTeam.js";
+import { getManagerScopeSalesUserIds } from "./managerTeam.js";
 
 /** 预警支持的统计周期（不含日） */
 export const ALERT_PERIODS = ["week", "month"] as const;
@@ -177,6 +178,21 @@ export function getAlertsForUser(userId: number, role: string, period?: PeriodTy
       : db.prepare(sql).all(...ids);
   }
 
+  if (role === "manager") {
+    const ids = getManagerScopeSalesUserIds(userId);
+    if (ids.length === 0) return [];
+    const placeholders = ids.map(() => "?").join(", ");
+    const sql = `${select}
+      FROM alerts a
+      JOIN merchants m ON m.id = a.merchant_id
+      LEFT JOIN users u ON u.id = m.sales_user_id
+      WHERE m.sales_user_id IN (${placeholders}) ${periodClause}
+      ${orderBy}`;
+    return filterPeriod
+      ? db.prepare(sql).all(...ids, filterPeriod)
+      : db.prepare(sql).all(...ids);
+  }
+
   const sql = `${select}
     FROM alerts a
     JOIN merchants m ON m.id = a.merchant_id
@@ -200,6 +216,18 @@ export function countAlertsForUser(userId: number, role: string): { total: numbe
   if (role === "leader") {
     const teamIds = getLeaderSalesUserIds(userId);
     const ids = [userId, ...teamIds];
+    const placeholders = ids.map(() => "?").join(", ");
+    const base = `FROM alerts a JOIN merchants m ON m.id = a.merchant_id WHERE m.sales_user_id IN (${placeholders}) ${periodClause}`;
+    const total = (db.prepare(`SELECT COUNT(*) as c ${base}`).get(...ids) as { c: number }).c;
+    const unread = (
+      db.prepare(`SELECT COUNT(*) as c ${base} AND a.acknowledged = 0`).get(...ids) as { c: number }
+    ).c;
+    return { total, unread };
+  }
+
+  if (role === "manager") {
+    const ids = getManagerScopeSalesUserIds(userId);
+    if (ids.length === 0) return { total: 0, unread: 0 };
     const placeholders = ids.map(() => "?").join(", ");
     const base = `FROM alerts a JOIN merchants m ON m.id = a.merchant_id WHERE m.sales_user_id IN (${placeholders}) ${periodClause}`;
     const total = (db.prepare(`SELECT COUNT(*) as c ${base}`).get(...ids) as { c: number }).c;

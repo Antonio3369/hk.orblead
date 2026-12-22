@@ -9,6 +9,7 @@ import {
   authMiddleware,
   hashPassword,
   leaderOnly,
+  managerOnly,
   signToken,
   verifyPassword,
   type UserRole,
@@ -31,6 +32,16 @@ import {
   listSalesForTeamPicker,
   setLeaderTeamMembers,
 } from "./leaderTeam.js";
+import {
+  getManagerScopeDashboardSummary,
+  getManagerScopeSalesDetail,
+  listLeadersForManagerPicker,
+  listManagerScopeSales,
+  listSalesForManagerDirectPicker,
+  onLeaderDemotedToSales,
+  releaseManagerAssignments,
+  setManagerScope,
+} from "./managerTeam.js";
 import { ALERT_PERIODS, countAlertsForUser, getAdminAlertsForSalesUser, getAlertsForUser, recomputeAllAlerts } from "./alertsEngine.js";
 import {
   enrichAdminAlertFields,
@@ -53,6 +64,7 @@ import {
   getAdminDashboardCharts,
   getPersonalDashboardCharts,
   getLeaderDashboardCharts,
+  getManagerDashboardCharts,
   personalDashboardRole,
   countMerchantsForUser,
   getDashboardHomeInsight,
@@ -1131,7 +1143,11 @@ apiRouter.get("/stats/overview", (req, res) => {
   const homeInsight = isAdmin ? undefined : getDashboardHomeInsight(userId, role);
   const adminCharts = isAdmin ? getAdminDashboardCharts(userId, role) : undefined;
   const personalCharts =
-    role === "sales" || role === "leader" ? getPersonalDashboardCharts(userId) : undefined;
+    role === "sales" || role === "leader"
+      ? getPersonalDashboardCharts(userId)
+      : role === "manager"
+        ? getManagerDashboardCharts(userId)
+        : undefined;
 
   res.json({
     merchantCount: countMerchantsForUser(userId, dashRole),
@@ -1161,6 +1177,41 @@ apiRouter.get("/leader/team/overview", leaderOnly, (req, res) => {
 apiRouter.get("/leader/team", leaderOnly, (req, res) => {
   const sort = parseSalesListSort(req.query.sort);
   res.json({ sales: sortTigerTeamRows(listLeaderTeamSales(req.user!.id), sort) });
+});
+
+apiRouter.get("/manager/scope/overview", managerOnly, (req, res) => {
+  const managerId = req.user!.id;
+  res.json({
+    teamSummary: getManagerScopeDashboardSummary(managerId),
+    charts: getManagerDashboardCharts(managerId),
+  });
+});
+
+apiRouter.get("/manager/scope", managerOnly, (req, res) => {
+  const sort = parseSalesListSort(req.query.sort);
+  res.json({ sales: sortTigerTeamRows(listManagerScopeSales(req.user!.id), sort) });
+});
+
+apiRouter.get("/manager/scope/:id", managerOnly, (req, res) => {
+  const salesUserId = Number(req.params.id);
+  const detail = getManagerScopeSalesDetail(req.user!.id, salesUserId);
+  if (!detail) {
+    res.status(404).json({ error: "不在您的管轄範圍或不存在" });
+    return;
+  }
+  res.json({
+    sales: detail.sales,
+    periods: detail.periods,
+    insightSummary: detail.insightSummary,
+    merchants: detail.merchants,
+    alerts: detail.alerts.map((a) => ({
+      ...(a as Record<string, unknown>),
+      ref_key: alertRefKey(
+        String((a as { period: string }).period),
+        String((a as { current_label: string }).current_label)
+      ),
+    })),
+  });
 });
 
 apiRouter.get("/leader/team/:id", leaderOnly, (req, res) => {
@@ -1217,11 +1268,24 @@ apiRouter.get("/users", adminOnly, (_req, res) => {
         u.email,
         (SELECT COUNT(*) FROM merchants m WHERE m.sales_user_id = u.id) as merchant_count,
         (SELECT COUNT(*) FROM leader_team_members m WHERE m.leader_user_id = u.id) as team_member_count,
-        lg.display_name as leader_display_name
+        (SELECT COUNT(*) FROM manager_leaders ml WHERE ml.manager_user_id = u.id) as manager_leader_count,
+        (SELECT COUNT(*) FROM manager_direct_sales mds WHERE mds.manager_user_id = u.id) as manager_direct_sales_count,
+        lg.display_name as leader_display_name,
+        CASE
+          WHEN u.role = 'leader' THEN mgr_l.display_name
+          WHEN u.role = 'sales' AND tm.sales_user_id IS NULL THEN mgr_d.display_name
+          ELSE NULL
+        END as manager_display_name
        FROM users u
        LEFT JOIN leader_team_members tm ON tm.sales_user_id = u.id
        LEFT JOIN users lg ON lg.id = tm.leader_user_id
-       ORDER BY u.role, u.display_name, u.username`
+       LEFT JOIN manager_leaders ml ON ml.leader_user_id = u.id AND u.role = 'leader'
+       LEFT JOIN users mgr_l ON mgr_l.id = ml.manager_user_id
+       LEFT JOIN manager_direct_sales mds ON mds.sales_user_id = u.id AND u.role = 'sales' AND tm.sales_user_id IS NULL
+       LEFT JOIN users mgr_d ON mgr_d.id = mds.manager_user_id
+       ORDER BY CASE u.role
+         WHEN 'admin' THEN 0 WHEN 'manager' THEN 1 WHEN 'leader' THEN 2 ELSE 3 END,
+         u.display_name, u.username`
     )
     .all();
   res.json({ users });
@@ -1309,6 +1373,14 @@ apiRouter.post("/users", adminOnly, async (req, res) => {
     res.status(400).json({ error: "不能創建管理員帳號" });
     return;
   }
+  if (
+    userRole !== "sales" &&
+    userRole !== "leader" &&
+    userRole !== "manager"
+  ) {
+    res.status(400).json({ error: "角色無效" });
+    return;
+  }
   const hash = await hashPassword(password);
   const emailVal = email?.trim() || null;
   try {
@@ -1318,6 +1390,7 @@ apiRouter.post("/users", adminOnly, async (req, res) => {
     if (userRole === "sales" || userRole === "leader") {
       syncMerchantSalesAssignment();
     }
+    // manager 不參與商戶歸屬同步
     
     logAction(req.user!, "USER_CREATE", {
       targetType: "USER",
@@ -1366,6 +1439,9 @@ apiRouter.put("/users/:id/status", adminOnly, (req, res) => {
     res.status(400).json({ error: "不能停用管理員賬號" });
     return;
   }
+  if (!enabled && target.role === "manager") {
+    releaseManagerAssignments(id);
+  }
   db.prepare(`UPDATE users SET enabled = ? WHERE id = ?`).run(enabled ? 1 : 0, id);
   res.json({ ok: true });
 });
@@ -1383,6 +1459,9 @@ apiRouter.delete("/users/:id", adminOnly, (req, res) => {
     res.status(400).json({ error: "不能刪除管理員賬號" });
     return;
   }
+  if (target.role === "manager") {
+    releaseManagerAssignments(id);
+  }
   db.prepare(`UPDATE merchants SET sales_user_id = NULL WHERE sales_user_id = ?`).run(id);
   db.prepare(`DELETE FROM users WHERE id = ?`).run(id);
   res.json({ ok: true });
@@ -1392,7 +1471,7 @@ apiRouter.put("/users/:id/role", adminOnly, (req, res) => {
   const id = Number(req.params.id);
   const { role } = req.body as { role?: UserRole };
   if (role !== "sales" && role !== "leader") {
-    res.status(400).json({ error: "角色須為 sales 或 leader" });
+    res.status(400).json({ error: "角色須為銷售或主管" });
     return;
   }
   const target = db.prepare(`SELECT id, role FROM users WHERE id = ?`).get(id) as
@@ -1406,8 +1485,14 @@ apiRouter.put("/users/:id/role", adminOnly, (req, res) => {
     res.status(400).json({ error: "不能修改管理員角色" });
     return;
   }
+  if (target.role === "manager") {
+    res.status(400).json({ error: "經理角色請透過刪除帳號或另建帳號調整" });
+    return;
+  }
   db.prepare(`UPDATE users SET role = ? WHERE id = ?`).run(role, id);
-  if (role === "sales") {
+  if (role === "sales" && target.role === "leader") {
+    onLeaderDemotedToSales(id);
+  } else if (role === "sales") {
     clearLeaderTeam(id);
   }
   if (role === "sales" || role === "leader") {
@@ -1428,6 +1513,50 @@ apiRouter.get("/users/:id/team", adminOnly, (req, res) => {
   const members = getLeaderTeamMemberRows(id);
   const allSales = listSalesForTeamPicker(id);
   res.json({ members, allSales, memberIds: members.map((m) => m.id) });
+});
+
+apiRouter.get("/users/:id/manager-scope", adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const target = db.prepare(`SELECT id, role FROM users WHERE id = ?`).get(id) as
+    | { id: number; role: string }
+    | undefined;
+  if (!target || target.role !== "manager") {
+    res.status(400).json({ error: "僅經理帳號可配置管轄範圍" });
+    return;
+  }
+  const leaderRows = db
+    .prepare(`SELECT leader_user_id FROM manager_leaders WHERE manager_user_id = ?`)
+    .all(id) as { leader_user_id: number }[];
+  const directRows = db
+    .prepare(`SELECT sales_user_id FROM manager_direct_sales WHERE manager_user_id = ?`)
+    .all(id) as { sales_user_id: number }[];
+  res.json({
+    leaderIds: leaderRows.map((r) => r.leader_user_id),
+    directSalesIds: directRows.map((r) => r.sales_user_id),
+    allLeaders: listLeadersForManagerPicker(id),
+    availableSales: listSalesForManagerDirectPicker(id),
+  });
+});
+
+apiRouter.put("/users/:id/manager-scope", adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const { leaderUserIds, directSalesUserIds } = req.body as {
+    leaderUserIds?: number[];
+    directSalesUserIds?: number[];
+  };
+  const target = db.prepare(`SELECT id, role FROM users WHERE id = ?`).get(id) as
+    | { id: number; role: string }
+    | undefined;
+  if (!target || target.role !== "manager") {
+    res.status(400).json({ error: "僅經理帳號可配置管轄範圍" });
+    return;
+  }
+  try {
+    setManagerScope(id, leaderUserIds ?? [], directSalesUserIds ?? []);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : "配置失敗" });
+  }
 });
 
 apiRouter.put("/users/:id/team", adminOnly, (req, res) => {

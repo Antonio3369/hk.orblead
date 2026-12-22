@@ -240,9 +240,10 @@ export function MerchantsPage({
 
   const isAdmin = user?.role === "admin";
   const isLeader = user?.role === "leader";
+  const isManager = user?.role === "manager";
   const isSales = user?.role === "sales";
-  const useInsightToolbar = isSales || isLeader;
-  const showSalesFilter = isAdmin || isLeader;
+  const useInsightToolbar = isSales || isLeader || isManager;
+  const showSalesFilter = isAdmin || isLeader || isManager;
 
   useEffect(() => {
     setViewSort(initialViewSort ?? "lastMonthAmount");
@@ -264,11 +265,20 @@ export function MerchantsPage({
   }, [monthYm]);
 
   useEffect(() => {
-    if (!isLeader) return;
-    api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
-      .then((data) => setLeaderTeam(data.sales))
-      .catch(() => setLeaderTeam([]));
-  }, [isLeader]);
+    if (isLeader) {
+      api<{ sales: TigerTeamSalesRow[] }>("/leader/team")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+      return;
+    }
+    if (isManager) {
+      api<{ sales: TigerTeamSalesRow[] }>("/manager/scope")
+        .then((data) => setLeaderTeam(data.sales))
+        .catch(() => setLeaderTeam([]));
+      return;
+    }
+    setLeaderTeam([]);
+  }, [isLeader, isManager]);
 
   useEffect(() => {
     if (!useInsightToolbar) return;
@@ -343,7 +353,9 @@ export function MerchantsPage({
       : "暫無商戶數據，請聯繫管理員導入支付後台導出檔案";
   }, [search, salesFilter, hasInsightView, viewSortHint, isAdmin]);
 
-  const pageTitle = isAdmin ? merchantsNavLabel("admin") : merchantsNavLabel(isLeader ? "leader" : "sales");
+  const pageTitle = isAdmin
+    ? merchantsNavLabel("admin")
+    : merchantsNavLabel(isManager ? "manager" : isLeader ? "leader" : "sales");
 
   const monthLabel = listMeta?.monthLabel ?? "";
   const prevMonthLabel = listMeta?.prevMonthLabel ?? "";
@@ -453,7 +465,7 @@ export function MerchantsPage({
               value={salesFilter}
               onChange={setSalesFilter}
               ariaLabel="按所屬銷售篩選"
-              showLeaderOptions={isLeader}
+              showLeaderOptions={isLeader || isManager}
               showAdminOptions={isAdmin}
               leaderDisplayName={user?.displayName}
               leaderTeam={leaderTeam}

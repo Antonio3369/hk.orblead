@@ -18,12 +18,15 @@ interface AppUser {
   id: number;
   username: string;
   display_name: string;
-  role: "admin" | "sales" | "leader";
+  role: "admin" | "sales" | "leader" | "manager";
   enabled: number;
   email?: string | null;
   merchant_count?: number;
   team_member_count?: number;
+  manager_leader_count?: number;
+  manager_direct_sales_count?: number;
   leader_display_name?: string | null;
+  manager_display_name?: string | null;
 }
 
 interface AdminPageProps {
@@ -121,7 +124,13 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
   const [uploadPercent, setUploadPercent] = useState(0);
   const [uploadFileLabel, setUploadFileLabel] = useState("");
   const [showCompleteBanner, setShowCompleteBanner] = useState(false);
-  const [newUser, setNewUser] = useState({ username: "", displayName: "", password: "", email: "" });
+  const [newUser, setNewUser] = useState({
+    username: "",
+    displayName: "",
+    password: "",
+    email: "",
+    role: "sales" as "sales" | "leader" | "manager",
+  });
   const [creatingUser, setCreatingUser] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [teamLeader, setTeamLeader] = useState<AppUser | null>(null);
@@ -136,6 +145,28 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
     }[]
   >([]);
   const [savingTeam, setSavingTeam] = useState(false);
+  const [scopeManager, setScopeManager] = useState<AppUser | null>(null);
+  const [managerLeaderIds, setManagerLeaderIds] = useState<number[]>([]);
+  const [managerDirectSalesIds, setManagerDirectSalesIds] = useState<number[]>([]);
+  const [allLeadersForManager, setAllLeadersForManager] = useState<
+    {
+      id: number;
+      displayName: string;
+      username: string;
+      assignedManagerId: number | null;
+      assignedManagerName: string | null;
+    }[]
+  >([]);
+  const [availableSalesForManager, setAvailableSalesForManager] = useState<
+    {
+      id: number;
+      displayName: string;
+      username: string;
+      assignedManagerId: number | null;
+      assignedManagerName: string | null;
+    }[]
+  >([]);
+  const [savingManagerScope, setSavingManagerScope] = useState(false);
   const [pwdForm, setPwdForm] = useState({ current: "", next: "", confirm: "" });
   const [changingPwd, setChangingPwd] = useState(false);
 
@@ -440,19 +471,21 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
     try {
       const username = newUser.username.trim();
       const displayName = newUser.displayName.trim();
+      const role = newUser.role;
       await api("/users", {
         method: "POST",
         json: {
           username,
           displayName,
           password: newUser.password,
-          role: "sales",
+          role,
           email: newUser.email.trim() || undefined,
         },
       });
-      setNewUser({ username: "", displayName: "", password: "", email: "" });
+      setNewUser({ username: "", displayName: "", password: "", email: "", role: "sales" });
       loadUsers();
-      setMsg(`已創建銷售帳號：${displayName}（登入名 ${username}）`, "success");
+      const roleLabel = role === "manager" ? "經理" : role === "leader" ? "主管" : "銷售";
+      setMsg(`已創建${roleLabel}帳號：${displayName}（登入名 ${username}）`, "success");
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "創建失敗", "error");
     } finally {
@@ -605,6 +638,7 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
     }
   };
 
+  const managerUsers = users.filter((u) => u.role === "manager");
   const staffUsers = users.filter((u) => u.role === "sales" || u.role === "leader");
 
   const openTeamConfig = async (leader: AppUser) => {
@@ -624,6 +658,42 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
       setAllSalesForTeam(data.allSales);
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "載入團隊失敗", "error");
+    }
+  };
+
+  const openManagerScopeConfig = async (manager: AppUser) => {
+    try {
+      const data = await api<{
+        leaderIds: number[];
+        directSalesIds: number[];
+        allLeaders: typeof allLeadersForManager;
+        availableSales: typeof availableSalesForManager;
+      }>(`/users/${manager.id}/manager-scope`);
+      setScopeManager(manager);
+      setManagerLeaderIds(data.leaderIds);
+      setManagerDirectSalesIds(data.directSalesIds);
+      setAllLeadersForManager(data.allLeaders);
+      setAvailableSalesForManager(data.availableSales);
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "載入管轄範圍失敗", "error");
+    }
+  };
+
+  const saveManagerScopeConfig = async () => {
+    if (!scopeManager) return;
+    setSavingManagerScope(true);
+    try {
+      await api(`/users/${scopeManager.id}/manager-scope`, {
+        method: "PUT",
+        json: { leaderUserIds: managerLeaderIds, directSalesUserIds: managerDirectSalesIds },
+      });
+      setMsg(`已更新「${scopeManager.display_name}」的管轄範圍`, "success");
+      setScopeManager(null);
+      loadUsers();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "儲存失敗", "error");
+    } finally {
+      setSavingManagerScope(false);
     }
   };
 
@@ -764,6 +834,14 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
                 <li>可查看團隊跟進記錄，不可代替銷售提交</li>
               </ul>
             </div>
+            <div className="permission-card">
+              <h3>經理</h3>
+              <ul>
+                <li>僅檢視管轄範圍內主管、團隊銷售與直屬銷售</li>
+                <li>不可上傳數據、不可改帳號、不可代替銷售寫跟進</li>
+                <li>不參與飛虎隊排名</li>
+              </ul>
+            </div>
           </div>
 
           <p className="panel-desc">
@@ -811,8 +889,24 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
                 required
               />
             </label>
+            <label>
+              帳號類型
+              <select
+                value={newUser.role}
+                onChange={(e) =>
+                  setNewUser((s) => ({
+                    ...s,
+                    role: e.target.value as "sales" | "leader" | "manager",
+                  }))
+                }
+              >
+                <option value="sales">銷售</option>
+                <option value="leader">主管</option>
+                <option value="manager">經理</option>
+              </select>
+            </label>
             <button type="submit" className="btn btn-primary btn-sm" disabled={creatingUser}>
-              {creatingUser ? "創建中…" : "新增銷售帳號"}
+              {creatingUser ? "創建中…" : "新增帳號"}
             </button>
           </form>
 
@@ -824,6 +918,76 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
           </div>
 
           <div className="table-wrap" style={{ marginTop: 16 }}>
+            <h3 className="panel-title" style={{ marginBottom: 8 }}>
+              經理帳號
+            </h3>
+            {managerUsers.length === 0 ? (
+              <p className="muted panel-desc-tight">尚未建立經理帳號，可在上方表單選擇「經理」新增。</p>
+            ) : (
+              <table className="data-table data-table-compact" style={{ marginBottom: 24 }}>
+                <thead>
+                  <tr>
+                    <th>顯示名</th>
+                    <th>登入用戶名</th>
+                    <th>工作郵箱</th>
+                    <th>管轄主管</th>
+                    <th>直屬銷售</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {managerUsers.map((u) => (
+                    <tr key={u.id} className={u.enabled === 0 ? "user-row--disabled" : undefined}>
+                      <td>
+                        <strong>{u.display_name}</strong>
+                      </td>
+                      <td>{u.username}</td>
+                      <td className="user-email-cell">{u.email || "—"}</td>
+                      <td>{u.manager_leader_count ?? 0} 位</td>
+                      <td>{u.manager_direct_sales_count ?? 0} 位</td>
+                      <td>
+                        {u.enabled === 0 ? (
+                          <span className="status-tag status-tag--disabled">已停用</span>
+                        ) : (
+                          <span className="status-tag status-tag--active">正常</span>
+                        )}
+                      </td>
+                      <td className="user-actions-cell">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline"
+                          onClick={() => openManagerScopeConfig(u)}
+                        >
+                          配置管轄
+                        </button>
+                        <button type="button" className="btn btn-sm btn-outline" onClick={() => editEmail(u)}>
+                          設郵箱
+                        </button>
+                        <button type="button" className="btn btn-sm btn-outline" onClick={() => editUsername(u)}>
+                          改登入名
+                        </button>
+                        <button type="button" className="btn btn-sm btn-outline" onClick={() => resetPassword(u)}>
+                          重置密碼
+                        </button>
+                        <button type="button" className="btn btn-sm btn-outline" onClick={() => toggleUserStatus(u)}>
+                          {u.enabled === 0 ? "啟用" : "停用"}
+                        </button>
+                        <button type="button" className="btn btn-sm btn-danger" onClick={() => deleteUser(u)}>
+                          刪除
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div className="table-wrap">
+            <h3 className="panel-title" style={{ marginBottom: 8 }}>
+              主管與銷售
+            </h3>
             <table className="data-table data-table-compact">
               <thead>
                 <tr>
@@ -832,6 +996,7 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
                   <th>工作郵箱</th>
                   <th>名下商戶</th>
                   <th>歸屬主管</th>
+                  <th>歸屬經理</th>
                   <th>狀態</th>
                   <th>權限</th>
                   <th>操作</th>
@@ -851,6 +1016,13 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
                         <span className="muted">{u.team_member_count ?? 0} 人團隊</span>
                       ) : u.leader_display_name ? (
                         u.leader_display_name
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      {u.manager_display_name ? (
+                        u.manager_display_name
                       ) : (
                         <span className="muted">—</span>
                       )}
@@ -909,6 +1081,114 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
               </tbody>
             </table>
           </div>
+
+          {scopeManager && (
+            <div className="follow-up-modal-backdrop" role="presentation" onClick={() => setScopeManager(null)}>
+              <div
+                className="follow-up-modal team-config-modal"
+                role="dialog"
+                aria-labelledby="manager-scope-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="follow-up-modal-head">
+                  <div>
+                    <h3 id="manager-scope-title">配置管轄範圍 · {scopeManager.display_name}</h3>
+                    <p className="muted">
+                      勾選歸屬該經理的主管（含其團隊銷售），以及尚無主管的直屬銷售
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setScopeManager(null)}>
+                    關閉
+                  </button>
+                </div>
+                <h4 className="panel-title" style={{ fontSize: "0.95rem" }}>
+                  主管
+                </h4>
+                <div className="team-config-list">
+                  {allLeadersForManager.length === 0 ? (
+                    <p className="muted">暫無主管帳號</p>
+                  ) : (
+                    allLeadersForManager.map((l) => {
+                      const takenByOther =
+                        l.assignedManagerId != null && l.assignedManagerId !== scopeManager.id;
+                      return (
+                        <label
+                          key={l.id}
+                          className={`team-config-item ${takenByOther ? "team-config-item--disabled" : ""}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={managerLeaderIds.includes(l.id)}
+                            disabled={takenByOther}
+                            onChange={(e) => {
+                              setManagerLeaderIds((prev) =>
+                                e.target.checked ? [...prev, l.id] : prev.filter((id) => id !== l.id)
+                              );
+                            }}
+                          />
+                          <span>
+                            {l.displayName} <span className="muted">({l.username})</span>
+                            {takenByOther && l.assignedManagerName && (
+                              <span className="muted"> · 已歸屬 {l.assignedManagerName}</span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+                <h4 className="panel-title" style={{ fontSize: "0.95rem", marginTop: 16 }}>
+                  無主管的銷售（直屬）
+                </h4>
+                <div className="team-config-list">
+                  {availableSalesForManager.length === 0 ? (
+                    <p className="muted">暫無可直屬分配的銷售</p>
+                  ) : (
+                    availableSalesForManager.map((s) => {
+                      const takenByOther =
+                        s.assignedManagerId != null && s.assignedManagerId !== scopeManager.id;
+                      return (
+                        <label
+                          key={s.id}
+                          className={`team-config-item ${takenByOther ? "team-config-item--disabled" : ""}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={managerDirectSalesIds.includes(s.id)}
+                            disabled={takenByOther}
+                            onChange={(e) => {
+                              setManagerDirectSalesIds((prev) =>
+                                e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
+                              );
+                            }}
+                          />
+                          <span>
+                            {s.displayName} <span className="muted">({s.username})</span>
+                            {takenByOther && s.assignedManagerName && (
+                              <span className="muted"> · 已直屬 {s.assignedManagerName}</span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="team-config-actions">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setScopeManager(null)}>
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={savingManagerScope}
+                    onClick={saveManagerScopeConfig}
+                  >
+                    {savingManagerScope ? "儲存中…" : "儲存管轄"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {teamLeader && (
             <div className="follow-up-modal-backdrop" role="presentation" onClick={() => setTeamLeader(null)}>

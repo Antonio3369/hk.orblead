@@ -22,6 +22,7 @@ import {
   type CrmLeadDetail,
   type CrmTransfer,
 } from "@/api/crm";
+import { CrmDistrictSelect } from "@/components/crm/CrmDistrictSelect";
 import { CrmListFilters, type CrmListFilterState } from "@/components/crm/CrmListFilters";
 import { CrmPhotoGallery } from "@/components/crm/CrmPhotoGallery";
 import { CrmPhotoPickers } from "@/components/crm/CrmPhotoPickers";
@@ -336,7 +337,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const contactRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const streetRef = useRef<HTMLInputElement>(null);
-  const districtRef = useRef<HTMLSelectElement>(null);
+  const districtRef = useRef<HTMLInputElement>(null);
   const productRef = useRef<HTMLDivElement>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -447,14 +448,13 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       <label className="crm-label" htmlFor="crm-district">
         區域
       </label>
-      <select id="crm-district" ref={districtRef} value={district} onChange={(e) => setDistrict(e.target.value)}>
-        <option value="">請選擇</option>
-        {home.districts.map((item) => (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ))}
-      </select>
+      <CrmDistrictSelect
+        id="crm-district"
+        districts={home.districts}
+        value={district}
+        onChange={setDistrict}
+        inputRef={districtRef}
+      />
       <label className="crm-label" htmlFor="crm-street">
         街道及之後
       </label>
@@ -814,14 +814,12 @@ function ProfileView({
               <label className="crm-label" htmlFor="crm-profile-district">
                 區域
               </label>
-              <select id="crm-profile-district" value={editDistrict} onChange={(e) => setEditDistrict(e.target.value)}>
-                <option value="">請選擇</option>
-                {home.districts.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
+              <CrmDistrictSelect
+                id="crm-profile-district"
+                districts={home.districts}
+                value={editDistrict}
+                onChange={setEditDistrict}
+              />
               <label className="crm-label" htmlFor="crm-profile-street">
                 街道及之後
               </label>

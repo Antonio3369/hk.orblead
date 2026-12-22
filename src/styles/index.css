@@ -7029,6 +7029,82 @@ body.shell-menu-open {
   gap: 6px;
 }
 
+.crm-district-search {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.crm-district-select {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crm-district-picked {
+  margin: 0;
+  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.crm-district-picked strong {
+  font-weight: 600;
+}
+
+.crm-district-clear {
+  margin-left: auto;
+}
+
+.crm-district-hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.crm-district-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.crm-district-options-empty {
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.crm-district-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.crm-district-option:last-child {
+  border-bottom: none;
+}
+
+.crm-district-option--on,
+.crm-district-option:hover {
+  background: var(--primary-soft);
+}
+
+.crm-district-option--on {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .crm-chips--scroll {
   flex-wrap: nowrap;
   overflow-x: auto;

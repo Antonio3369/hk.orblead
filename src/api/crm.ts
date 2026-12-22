@@ -7,6 +7,7 @@ export interface CrmLead {
   phone: string;
   address: string;
   region: string;
+  district: string;
   products: string[];
   note: string;
   ownerUserId: number;
@@ -19,6 +20,7 @@ export interface CrmLead {
   canUndo: boolean;
   createdOn: string;
   photoId: number | null;
+  photoIds: number[];
   followCount: number;
   recent: { way: string; text: string; activityOn: string }[];
 }
@@ -61,6 +63,7 @@ export interface CrmHome {
   today: string;
   stages: string[];
   products: string[];
+  districts: string[];
   assignees: CrmAssignee[];
   canTransfer: boolean;
 }
@@ -114,10 +117,27 @@ export async function fetchCrmPhotoUrl(id: number): Promise<string> {
   return URL.createObjectURL(blob);
 }
 
+function appendOptionalPhoto(form: FormData, photo?: File) {
+  if (photo) form.append("photo", photo);
+}
+
+async function postCrmForm(path: string, form: FormData): Promise<CrmLeadDetail> {
+  const token = getToken();
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? "操作失敗");
+  return (data as { lead: CrmLeadDetail }).lead;
+}
+
 export async function createCrmLead(input: {
   name: string;
   phone: string;
-  address: string;
+  streetAddress: string;
+  district: string;
   contact: string;
   products: string[];
   note: string;
@@ -126,33 +146,45 @@ export async function createCrmLead(input: {
   ownerUserId?: number;
   photo?: File;
 }): Promise<CrmLeadDetail> {
-  const token = getToken();
   const form = new FormData();
   form.append("name", input.name);
   form.append("phone", input.phone);
-  form.append("address", input.address);
+  form.append("streetAddress", input.streetAddress);
+  form.append("district", input.district);
   form.append("contact", input.contact);
   form.append("products", JSON.stringify(input.products));
   form.append("note", input.note);
   form.append("stage", input.stage);
   if (input.nextOn) form.append("nextOn", input.nextOn);
   if (input.ownerUserId) form.append("ownerUserId", String(input.ownerUserId));
-  if (input.photo) form.append("photo", input.photo);
-  const res = await fetch("/api/crm/leads", {
-    method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: form,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? "儲存失敗");
-  return (data as { lead: CrmLeadDetail }).lead;
+  appendOptionalPhoto(form, input.photo);
+  return postCrmForm("/crm/leads", form);
 }
 
-export function quickCrmFollow(
+export async function uploadCrmLeadPhoto(id: number, photo: File): Promise<CrmLeadDetail> {
+  const form = new FormData();
+  form.append("photo", photo);
+  return postCrmForm(`/crm/leads/${id}/photos`, form);
+}
+
+export function updateCrmLeadAddress(
   id: number,
-  body: { text: string; win: boolean; nextOn?: string }
+  body: { district: string; streetAddress: string }
 ): Promise<CrmLeadDetail> {
-  return api<{ lead: CrmLeadDetail }>(`/crm/leads/${id}/quick`, { method: "POST", json: body }).then((r) => r.lead);
+  return api<{ lead: CrmLeadDetail }>(`/crm/leads/${id}/address`, { method: "POST", json: body }).then((r) => r.lead);
+}
+
+export async function quickCrmFollow(
+  id: number,
+  body: { text: string; win: boolean; nextOn?: string },
+  photo?: File
+): Promise<CrmLeadDetail> {
+  const form = new FormData();
+  form.append("text", body.text);
+  form.append("win", body.win ? "true" : "false");
+  if (body.nextOn) form.append("nextOn", body.nextOn);
+  appendOptionalPhoto(form, photo);
+  return postCrmForm(`/crm/leads/${id}/quick`, form);
 }
 
 export function undoCrmFollow(id: number): Promise<CrmLeadDetail> {
@@ -163,11 +195,18 @@ export function setCrmStage(id: number, stage: string): Promise<CrmLeadDetail> {
   return api<{ lead: CrmLeadDetail }>(`/crm/leads/${id}/stage`, { method: "POST", json: { stage } }).then((r) => r.lead);
 }
 
-export function logCrmFollow(
+export async function logCrmFollow(
   id: number,
-  body: { way: string; text: string; result: string; nextOn?: string }
+  body: { way: string; text: string; result: string; nextOn?: string },
+  photo?: File
 ): Promise<CrmLeadDetail> {
-  return api<{ lead: CrmLeadDetail }>(`/crm/leads/${id}/logs`, { method: "POST", json: body }).then((r) => r.lead);
+  const form = new FormData();
+  form.append("way", body.way);
+  form.append("text", body.text);
+  form.append("result", body.result);
+  if (body.nextOn) form.append("nextOn", body.nextOn);
+  appendOptionalPhoto(form, photo);
+  return postCrmForm(`/crm/leads/${id}/logs`, form);
 }
 
 export function transferCrmLeads(body: {

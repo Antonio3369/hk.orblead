@@ -150,6 +150,7 @@ export function initSchema() {
   migrateAdminFollowUpReadsTable();
   migrateCrmTables();
   migrateColumn("crm_leads", "address", "TEXT NOT NULL DEFAULT ''");
+  migrateColumn("crm_leads", "district", "TEXT NOT NULL DEFAULT ''");
   initInsightSettings();
   initTxnDailySummarySchema();
 

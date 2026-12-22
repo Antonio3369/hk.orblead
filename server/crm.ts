@@ -6,15 +6,24 @@ import { db, runTransaction } from "./db.js";
 import { uploadDir } from "./followUp.js";
 import { getLeaderSalesUserIds } from "./leaderTeam.js";
 import { getManagerScopeSalesUserIds } from "./managerTeam.js";
+import { normalizeCrmPhoto } from "./crmPhotoProcess.js";
 
 export const CRM_STAGES = ["待首次聯繫", "需求確認中", "待確認", "已成交", "停滯待激活"] as const;
 export const CRM_PRODUCTS = ["旺寶 AI", "掃碼點餐", "碼牌", "POS 機", "收銀系統"] as const;
+export const CRM_DISTRICTS = ["中環", "銅鑼灣", "尖沙咀", "長沙灣", "香港仔", "灣仔"] as const;
 const CRM_REGION = "香港地區";
 const LOG_WAYS = ["首次拜訪", "上門拜訪", "電話"] as const;
 const LOG_RESULTS = ["順利", "有進展", "需關注"] as const;
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence",
+]);
 
 export class CrmError extends Error {
   constructor(
@@ -37,6 +46,7 @@ export interface CrmLeadRow {
   phone: string;
   address: string;
   region: string;
+  district: string;
   products: string[];
   note: string;
   ownerUserId: number;
@@ -49,6 +59,7 @@ export interface CrmLeadRow {
   canUndo: boolean;
   createdOn: string;
   photoId: number | null;
+  photoIds: number[];
   followCount: number;
   recent: { way: string; text: string; activityOn: string }[];
 }
@@ -86,6 +97,7 @@ interface LeadDb {
   phone: string;
   address: string;
   region: string;
+  district: string;
   products: string;
   note: string;
   owner_user_id: number;
@@ -182,10 +194,16 @@ function clearAllNext(leadId: number): void {
   db.prepare(`UPDATE crm_leads SET next_on = NULL, overdue = 0 WHERE id = ?`).run(leadId);
 }
 
+function listPhotoIds(leadId: number): number[] {
+  const rows = db
+    .prepare(`SELECT id FROM crm_photos WHERE lead_id = ? ORDER BY id ASC`)
+    .all(leadId) as { id: number }[];
+  return rows.map((r) => r.id);
+}
+
 function mapLead(row: LeadDb): CrmLeadRow {
-  const photo = db
-    .prepare(`SELECT id FROM crm_photos WHERE lead_id = ? ORDER BY id DESC LIMIT 1`)
-    .get(row.id) as { id: number } | undefined;
+  const photoIds = listPhotoIds(row.id);
+  const photo = photoIds.length ? { id: photoIds[photoIds.length - 1] } : undefined;
   const today = hkToday();
   let products: string[] = [];
   try {
@@ -201,6 +219,7 @@ function mapLead(row: LeadDb): CrmLeadRow {
     phone: row.phone,
     address: row.address ?? "",
     region: row.region,
+    district: row.district ?? "",
     products,
     note: row.note,
     ownerUserId: row.owner_user_id,
@@ -213,6 +232,7 @@ function mapLead(row: LeadDb): CrmLeadRow {
     canUndo: !!row.undo_json && row.done_on === today,
     createdOn: row.created_on,
     photoId: photo?.id ?? null,
+    photoIds,
     followCount: activityCount(row.id),
     recent: db
       .prepare(
@@ -224,7 +244,7 @@ function mapLead(row: LeadDb): CrmLeadRow {
 }
 
 const LEAD_SELECT = `
-  SELECT l.id, l.name, l.contact, l.phone, l.address, l.region, l.products, l.note,
+  SELECT l.id, l.name, l.contact, l.phone, l.address, l.region, l.district, l.products, l.note,
     l.owner_user_id, u.display_name as owner_name, l.stage, l.merchant_id,
     l.next_on, l.overdue, l.done_on, l.undo_json, l.created_on
   FROM crm_leads l
@@ -369,24 +389,47 @@ interface UploadFile {
   size: number;
 }
 
-function savePhoto(leadId: number, file: UploadFile): void {
-  if (!ALLOWED_MIME.has(file.mimetype)) throw new CrmError(400, "現場照片僅支持 JPG / PNG / WebP");
-  if (file.size > MAX_FILE_BYTES) throw new CrmError(400, "現場照片不能超過 5MB");
-  const ext = file.mimetype === "image/png" ? ".png" : file.mimetype === "image/webp" ? ".webp" : ".jpg";
-  const storedName = `crm-${crypto.randomUUID()}${ext}`;
-  fs.writeFileSync(path.join(uploadDir, storedName), file.buffer);
+function assertPhotoMime(mimetype: string): void {
+  const lower = mimetype.toLowerCase();
+  if (!ALLOWED_MIME.has(lower) && !lower.startsWith("image/")) {
+    throw new CrmError(400, "現場照片僅支持 JPG / PNG / WebP / HEIC");
+  }
+}
+
+async function savePhoto(leadId: number, file: UploadFile): Promise<void> {
+  if (!file.size) return;
+  assertPhotoMime(file.mimetype);
+  let normalized;
+  try {
+    normalized = await normalizeCrmPhoto(file.buffer, file.mimetype);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "無法處理照片";
+    throw new CrmError(400, msg);
+  }
+  const storedName = `crm-${crypto.randomUUID()}${normalized.ext}`;
+  fs.writeFileSync(path.join(uploadDir, storedName), normalized.buffer);
   db.prepare(
     `INSERT INTO crm_photos (lead_id, stored_name, original_name, mime_type, file_size)
      VALUES (?, ?, ?, ?, ?)`
-  ).run(leadId, storedName, file.originalname || "photo", file.mimetype, file.size);
+  ).run(leadId, storedName, file.originalname || "photo", normalized.mimetype, normalized.buffer.length);
 }
 
-export function createCrmLead(
+function assertDistrict(value: unknown): string {
+  const district = String(value ?? "").trim();
+  if (!(CRM_DISTRICTS as readonly string[]).includes(district)) {
+    throw new CrmError(400, "請選擇區域");
+  }
+  return district;
+}
+
+export async function createCrmLead(
   actor: CrmActor,
   input: {
     name?: unknown;
     phone?: unknown;
     address?: unknown;
+    streetAddress?: unknown;
+    district?: unknown;
     contact?: unknown;
     products?: unknown;
     note?: unknown;
@@ -395,7 +438,7 @@ export function createCrmLead(
     ownerUserId?: unknown;
   },
   photo: UploadFile | undefined
-): CrmLeadDetail {
+): Promise<CrmLeadDetail> {
   const name = String(input.name ?? "").trim();
   if (!name) throw new CrmError(400, "請填寫商戶名稱");
   const phone = String(input.phone ?? "").trim();
@@ -409,8 +452,9 @@ export function createCrmLead(
   const ownerId = resolveOwner(actor, input.ownerUserId);
   const contact = String(input.contact ?? "").trim();
   if (!contact) throw new CrmError(400, "請填寫聯繫人");
-  const address = String(input.address ?? "").trim();
-  if (!address) throw new CrmError(400, "請填寫地址");
+  const district = assertDistrict(input.district);
+  const street = String(input.streetAddress ?? input.address ?? "").trim();
+  if (!street) throw new CrmError(400, "請填寫街道及之後");
   const note = String(input.note ?? "").trim();
   const today = hkToday();
 
@@ -419,15 +463,16 @@ export function createCrmLead(
     const ins = db
       .prepare(
         `INSERT INTO crm_leads
-         (name, contact, phone, address, region, products, note, owner_user_id, stage, next_on, overdue, created_on)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (name, contact, phone, address, region, district, products, note, owner_user_id, stage, next_on, overdue, created_on)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         name,
         contact,
         phone,
-        address,
+        street,
         region,
+        district,
         JSON.stringify(products),
         note,
         ownerId,
@@ -437,14 +482,35 @@ export function createCrmLead(
         today
       );
     leadId = Number(ins.lastInsertRowid);
-    if (photo?.size) savePhoto(leadId, photo);
     db.prepare(
       `INSERT INTO crm_activities
        (lead_id, way, activity_on, text, result, next_on, actor_user_id)
        VALUES (?, '錄入', ?, ?, '已錄入', ?, ?)`
     ).run(leadId, today, note || "新客錄入", nextOn, actor.id);
   });
+  if (photo?.size) await savePhoto(leadId, photo);
   return getCrmLead(actor.role === "admin" ? actor : { ...actor, id: actor.id }, leadId);
+}
+
+export async function addCrmLeadPhoto(actor: CrmActor, leadId: number, file: UploadFile | undefined): Promise<CrmLeadDetail> {
+  const row = loadLead(leadId, actor);
+  requireWritable(actor, row);
+  if (file?.size) await savePhoto(leadId, file);
+  return getCrmLead(actor, leadId);
+}
+
+export function updateCrmLeadAddress(
+  actor: CrmActor,
+  leadId: number,
+  input: { district?: unknown; streetAddress?: unknown }
+): CrmLeadDetail {
+  const row = loadLead(leadId, actor);
+  requireWritable(actor, row);
+  const district = assertDistrict(input.district);
+  const street = String(input.streetAddress ?? "").trim();
+  if (!street) throw new CrmError(400, "請填寫街道及之後");
+  db.prepare(`UPDATE crm_leads SET district = ?, address = ? WHERE id = ?`).run(district, street, leadId);
+  return getCrmLead(actor, leadId);
 }
 
 function insertActivity(
@@ -467,11 +533,12 @@ function insertStageChange(leadId: number, from: string, to: string, actorId: nu
   insertActivity(leadId, "階段變更", `階段由「${from}」改為「${to}」`, "階段更新", null, actorId);
 }
 
-export function quickFollow(
+export async function quickFollow(
   actor: CrmActor,
   leadId: number,
-  input: { text?: unknown; win?: unknown; nextOn?: unknown }
-): CrmLeadDetail {
+  input: { text?: unknown; win?: unknown; nextOn?: unknown },
+  photo: UploadFile | undefined
+): Promise<CrmLeadDetail> {
   const text = String(input.text ?? "").trim();
   if (!text) throw new CrmError(400, "請寫一句跟進說明");
   const win = input.win === true || input.win === "true" || input.win === 1;
@@ -504,6 +571,7 @@ export function quickFollow(
     );
     syncNext(leadId, nextOn && nextOn < hkToday() ? 1 : 0);
   });
+  if (photo?.size) await savePhoto(leadId, photo);
   return getCrmLead(actor, leadId);
 }
 
@@ -546,11 +614,12 @@ export function setLeadStage(actor: CrmActor, leadId: number, stage: unknown): C
   return getCrmLead(actor, leadId);
 }
 
-export function logFollow(
+export async function logFollow(
   actor: CrmActor,
   leadId: number,
-  input: { way?: unknown; text?: unknown; result?: unknown; nextOn?: unknown }
-): CrmLeadDetail {
+  input: { way?: unknown; text?: unknown; result?: unknown; nextOn?: unknown },
+  photo: UploadFile | undefined
+): Promise<CrmLeadDetail> {
   const way = String(input.way ?? "");
   if (!(LOG_WAYS as readonly string[]).includes(way)) throw new CrmError(400, "請選擇跟進方式");
   const text = String(input.text ?? "").trim();
@@ -568,6 +637,7 @@ export function logFollow(
     db.prepare(`UPDATE crm_leads SET stage = ?, undo_json = NULL WHERE id = ?`).run(nextStage, leadId);
     syncNext(leadId, nextOn && nextOn < hkToday() ? 1 : 0);
   });
+  if (photo?.size) await savePhoto(leadId, photo);
   return getCrmLead(actor, leadId);
 }
 

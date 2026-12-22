@@ -7,7 +7,6 @@ import {
   createCrmLead,
   fetchCrmHome,
   fetchCrmLead,
-  fetchCrmPhotoUrl,
   fetchCrmTransfers,
   formatMd,
   hkToday,
@@ -16,11 +15,19 @@ import {
   setCrmStage,
   transferCrmLeads,
   undoCrmFollow,
+  updateCrmLeadAddress,
+  uploadCrmLeadPhoto,
   type CrmHome,
   type CrmLead,
   type CrmLeadDetail,
   type CrmTransfer,
 } from "@/api/crm";
+import { CrmListFilters, type CrmListFilterState } from "@/components/crm/CrmListFilters";
+import { CrmPhotoGallery } from "@/components/crm/CrmPhotoGallery";
+import { CrmPhotoPickers } from "@/components/crm/CrmPhotoPickers";
+import { CRM_DISTRICTS, formatCrmAddress } from "@/utils/crmLeadDisplay";
+import { matchCrmFilters } from "@/utils/crmLeadFilters";
+import { prepareCrmPhotoFile } from "@/utils/crmPhotoClient";
 
 type TabKey = "today" | "entry" | "pool" | "board" | "transfer";
 type ProfileFrom = "today" | "pool" | "board";
@@ -69,30 +76,7 @@ function needsToday(lead: CrmLead, today: string): boolean {
   return false;
 }
 
-function CrmPhoto({ id, alt }: { id: number | null; alt: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    let objectUrl = "";
-    fetchCrmPhotoUrl(id)
-      .then((next) => {
-        objectUrl = next;
-        if (alive) setUrl(next);
-        else URL.revokeObjectURL(next);
-      })
-      .catch(() => {
-        if (alive) setUrl(null);
-      });
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [id]);
-  if (!id) return <p className="crm-muted">未有現場照片</p>;
-  if (!url) return <p className="crm-muted">照片載入中…</p>;
-  return <img className="crm-photo" src={url} alt={alt} />;
-}
+const EMPTY_FILTERS: CrmListFilterState = { district: "", time: "", product: "", customDate: "" };
 
 function NextField({
   today,
@@ -152,6 +136,7 @@ function QuickDialog({
 }) {
   const [text, setText] = useState("");
   const [nextOn, setNextOn] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -163,7 +148,7 @@ function QuickDialog({
     setSaving(true);
     setError("");
     try {
-      await quickCrmFollow(lead.id, { text: text.trim(), win, nextOn: win ? undefined : nextOn || undefined });
+      await quickCrmFollow(lead.id, { text: text.trim(), win, nextOn: win ? undefined : nextOn || undefined }, photo ?? undefined);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "提交失敗");
@@ -181,6 +166,8 @@ function QuickDialog({
         </label>
         <textarea id="crm-quick-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} />
         {win ? <p className="crm-muted">成交後會清掉下次跟進，階段改為已成交。</p> : <NextField today={today} value={nextOn} onChange={setNextOn} />}
+        <span className="crm-label">現場照片（選填）</span>
+        <CrmPhotoPickers file={photo} onChange={setPhoto} disabled={saving} />
         {error ? <p className="crm-error">{error}</p> : null}
         <div className="crm-row">
           <button type="button" className="btn" onClick={onClose} disabled={saving}>
@@ -208,17 +195,20 @@ function TodayView({
 }) {
   const [quick, setQuick] = useState<{ lead: CrmLead; win: boolean } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [filters, setFilters] = useState<CrmListFilterState>(EMPTY_FILTERS);
+  const filtersActive = filters.district !== "" || filters.time !== "" || filters.product !== "";
   const todayQueue = useMemo(() => {
     return home.leads
       .filter((lead) => needsToday(lead, home.today))
+      .filter((lead) => matchCrmFilters(lead, home.today, filters))
       .sort(
         (a, b) =>
           dueRank(a, home.today) - dueRank(b, home.today) ||
           (a.nextOn ?? "9999").localeCompare(b.nextOn ?? "9999") ||
           b.id - a.id
       );
-  }, [home]);
-  const cards = todayQueue.slice(0, 4);
+  }, [home, filters]);
+  const cards = filtersActive ? todayQueue : todayQueue.slice(0, 4);
   const dueCount = todayQueue.length;
   const overdueCount = home.leads.filter(
     (lead) => lead.stage !== "已成交" && (lead.overdue || (lead.nextOn != null && lead.nextOn < home.today))
@@ -257,6 +247,13 @@ function TodayView({
       </div>
       <section className="panel">
         <h2 className="panel-title">今天該跟這幾家</h2>
+        <CrmListFilters
+          today={home.today}
+          districts={home.districts}
+          products={home.products}
+          value={filters}
+          onChange={setFilters}
+        />
         {cards.length === 0 ? <p className="crm-muted">今天沒有待跟客戶。</p> : null}
         <div className="crm-card-list">
           {cards.map((lead) => {
@@ -268,6 +265,7 @@ function TodayView({
                   <strong>{lead.name}</strong>
                   <span className={stageClass(lead.stage)}>{lead.stage}</span>
                   <span className="crm-muted">{lead.ownerName}</span>
+                  {formatCrmAddress(lead) ? <span className="crm-muted">{formatCrmAddress(lead)}</span> : null}
                   {why ? <em className={why.startsWith("約的") || why === "逾期" ? "crm-due" : ""}>{why}</em> : null}
                 </button>
                 <div className="crm-card-actions">
@@ -337,12 +335,13 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const contactRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
-  const addressRef = useRef<HTMLInputElement>(null);
+  const streetRef = useRef<HTMLInputElement>(null);
+  const districtRef = useRef<HTMLSelectElement>(null);
   const productRef = useRef<HTMLDivElement>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [district, setDistrict] = useState("");
+  const [streetAddress, setStreetAddress] = useState("");
   const [contact, setContact] = useState("");
   const [products, setProducts] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -361,14 +360,14 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
   const reset = () => {
     setName("");
     setPhone("");
-    setAddress("");
+    setDistrict("");
+    setStreetAddress("");
     setContact("");
     setProducts([]);
     setNote("");
     setStage(home.stages[0] ?? "待首次聯繫");
     setNextOn("");
     setPhoto(null);
-    if (photoRef.current) photoRef.current.value = "";
     setError("");
   };
 
@@ -388,9 +387,14 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       phoneRef.current?.focus();
       return;
     }
-    if (!address.trim()) {
-      setError("請填寫地址");
-      addressRef.current?.focus();
+    if (!district.trim()) {
+      setError("請選擇區域");
+      districtRef.current?.focus();
+      return;
+    }
+    if (!streetAddress.trim()) {
+      setError("請填寫街道及之後");
+      streetRef.current?.focus();
       return;
     }
     if (products.length === 0) {
@@ -401,17 +405,19 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
     setSaving(true);
     setError("");
     try {
+      const preparedPhoto = photo ? await prepareCrmPhotoFile(photo) : undefined;
       await createCrmLead({
         name: name.trim(),
         phone: phone.trim(),
-        address: address.trim(),
+        district: district.trim(),
+        streetAddress: streetAddress.trim(),
         contact: contact.trim(),
         products,
         note: note.trim(),
         stage,
         nextOn,
         ownerUserId: isAdmin ? ownerUserId : undefined,
-        photo: photo ?? undefined,
+        photo: preparedPhoto,
       });
       reset();
       setToast("已錄入");
@@ -438,10 +444,27 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
         聯繫電話
       </label>
       <input id="crm-phone" ref={phoneRef} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
-      <label className="crm-label" htmlFor="crm-address">
-        地址
+      <label className="crm-label" htmlFor="crm-district">
+        區域
       </label>
-      <input id="crm-address" ref={addressRef} value={address} onChange={(e) => setAddress(e.target.value)} />
+      <select id="crm-district" ref={districtRef} value={district} onChange={(e) => setDistrict(e.target.value)}>
+        <option value="">請選擇</option>
+        {home.districts.map((item) => (
+          <option key={item} value={item}>
+            {item}
+          </option>
+        ))}
+      </select>
+      <label className="crm-label" htmlFor="crm-street">
+        街道及之後
+      </label>
+      <input
+        id="crm-street"
+        ref={streetRef}
+        value={streetAddress}
+        onChange={(e) => setStreetAddress(e.target.value)}
+        placeholder="街道、門牌、大廈、樓層"
+      />
       <div ref={productRef}>
         <span className="crm-label">意向產品</span>
         <div className="crm-chips">
@@ -488,19 +511,7 @@ function EntryView({ home, onSaved }: { home: CrmHome; onSaved: () => void }) {
       ) : (
         <p className="crm-muted">歸屬人：{user?.displayName}（自動歸自己）</p>
       )}
-      <span className="crm-label">現場照片（選填）</span>
-      <label className="crm-file" htmlFor="crm-photo">
-        {photo ? photo.name : "拍照或選擇現場照片"}
-      </label>
-      <input
-        id="crm-photo"
-        className="crm-file-input"
-        ref={photoRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        capture="environment"
-        onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-      />
+      <CrmPhotoPickers file={photo} onChange={setPhoto} disabled={saving} />
       {error ? <p className="crm-error">{error}</p> : null}
       <div className="crm-entry-bar-spacer" aria-hidden />
       <div className="crm-entry-bar" role="toolbar" aria-label="錄入操作">
@@ -526,13 +537,15 @@ function PoolView({
 }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "mine" | "won" | "overdue">("all");
+  const [listFilters, setListFilters] = useState<CrmListFilterState>(EMPTY_FILTERS);
   const [openId, setOpenId] = useState<number | null>(null);
   const rows = home.leads.filter((lead) => {
-    const hay = `${lead.name} ${lead.ownerName}`.toLowerCase();
+    const hay = `${lead.name} ${lead.ownerName} ${formatCrmAddress(lead)}`.toLowerCase();
     if (q.trim() && !hay.includes(q.trim().toLowerCase())) return false;
     if (filter === "mine") return lead.ownerUserId === meId;
     if (filter === "won") return lead.stage === "已成交";
     if (filter === "overdue") return lead.overdue || (lead.nextOn != null && lead.nextOn < home.today);
+    if (!matchCrmFilters(lead, home.today, listFilters)) return false;
     return true;
   });
 
@@ -553,6 +566,13 @@ function PoolView({
           </button>
         ))}
       </div>
+      <CrmListFilters
+        today={home.today}
+        districts={home.districts}
+        products={home.products}
+        value={listFilters}
+        onChange={setListFilters}
+      />
       {rows.length === 0 ? <p className="crm-muted">沒有符合的客戶。</p> : null}
       <div className="crm-accordion">
         {rows.map((lead) => {
@@ -567,6 +587,7 @@ function PoolView({
               {open ? (
                 <div className="crm-acc-body">
                   <p>電話 {lead.phone}</p>
+                  {formatCrmAddress(lead) ? <p>地址 {formatCrmAddress(lead)}</p> : null}
                   <p>產品 {lead.products.join("、") || "—"}</p>
                   <p>跟進 {lead.followCount} 次 · 下次 {formatMd(lead.nextOn)}</p>
                   {lead.recent.map((item, index) => (
@@ -574,7 +595,7 @@ function PoolView({
                       {formatMd(item.activityOn)} {item.way}：{item.text}
                     </p>
                   ))}
-                  <CrmPhoto id={lead.photoId} alt={`${lead.name}現場照片`} />
+                  <CrmPhotoGallery ids={lead.photoIds ?? (lead.photoId ? [lead.photoId] : [])} alt={`${lead.name}現場照片`} />
                   <button type="button" className="btn btn-sm" onClick={() => onOpen(lead)}>
                     查看完整檔案
                   </button>
@@ -633,7 +654,12 @@ function ProfileView({
   const [text, setText] = useState("");
   const [result, setResult] = useState(LOG_RESULTS[1]);
   const [nextOn, setNextOn] = useState("");
+  const [logPhoto, setLogPhoto] = useState<File | null>(null);
   const [copyToast, setCopyToast] = useState("");
+  const [addressEdit, setAddressEdit] = useState(false);
+  const [editDistrict, setEditDistrict] = useState("");
+  const [editStreet, setEditStreet] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   const copyPhone = async () => {
     if (!lead?.phone) return;
@@ -656,6 +682,14 @@ function ProfileView({
     reload();
   }, [leadId]);
 
+  useEffect(() => {
+    if (!lead) return;
+    const hasDistrict = lead.district.trim() && home.districts.includes(lead.district.trim());
+    setEditDistrict(hasDistrict ? lead.district.trim() : "");
+    setEditStreet(lead.address.trim());
+    setAddressEdit(!hasDistrict);
+  }, [lead, home.districts]);
+
   if (!lead) {
     return (
       <AppShell title="客戶檔案" onBack={onBack} backLabel={backLabel}>
@@ -677,14 +711,46 @@ function ProfileView({
 
   const saveLog = async () => {
     try {
-      const next = await logCrmFollow(lead.id, { way, text, result, nextOn: nextOn || undefined });
+      const prepared = logPhoto ? await prepareCrmPhotoFile(logPhoto) : undefined;
+      const next = await logCrmFollow(lead.id, { way, text, result, nextOn: nextOn || undefined }, prepared);
       setLead(next);
       setLogOpen(false);
       setText("");
       setNextOn("");
+      setLogPhoto(null);
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "無法記跟進");
+    }
+  };
+
+  const saveAddress = async () => {
+    try {
+      const next = await updateCrmLeadAddress(lead.id, {
+        district: editDistrict.trim(),
+        streetAddress: editStreet.trim(),
+      });
+      setLead(next);
+      setAddressEdit(false);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "無法更新地址");
+    }
+  };
+
+  const addPhoto = async (file: File | null) => {
+    if (!file) return;
+    setPhotoBusy(true);
+    setError("");
+    try {
+      const prepared = await prepareCrmPhotoFile(file);
+      const next = await uploadCrmLeadPhoto(lead.id, prepared);
+      setLead(next);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "無法上傳照片");
+    } finally {
+      setPhotoBusy(false);
     }
   };
 
@@ -743,7 +809,39 @@ function ProfileView({
               複製
             </button>
           </p>
-          {lead.address?.trim() ? <p>地址 {lead.address.trim()}</p> : null}
+          {addressEdit ? (
+            <div className="crm-address-edit">
+              <label className="crm-label" htmlFor="crm-profile-district">
+                區域
+              </label>
+              <select id="crm-profile-district" value={editDistrict} onChange={(e) => setEditDistrict(e.target.value)}>
+                <option value="">請選擇</option>
+                {home.districts.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+              <label className="crm-label" htmlFor="crm-profile-street">
+                街道及之後
+              </label>
+              <input id="crm-profile-street" value={editStreet} onChange={(e) => setEditStreet(e.target.value)} />
+              {canWrite ? (
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => void saveAddress()}>
+                  儲存地址
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <p>
+              地址 {formatCrmAddress(lead) || "—"}
+              {canWrite ? (
+                <button type="button" className="btn btn-sm btn-ghost crm-copy-btn" onClick={() => setAddressEdit(true)}>
+                  編輯
+                </button>
+              ) : null}
+            </p>
+          )}
           <p>聯繫人 {lead.contact}</p>
           <p>產品 {lead.products.join("、")}</p>
           <p>備註 {lead.note || "—"}</p>
@@ -760,7 +858,20 @@ function ProfileView({
               </button>
             ))}
           </div>
-          <CrmPhoto id={lead.photoId} alt={`${lead.name}現場照片`} />
+          <CrmPhotoGallery ids={lead.photoIds ?? (lead.photoId ? [lead.photoId] : [])} alt={`${lead.name}現場照片`} />
+          {canWrite ? (
+            <div className="crm-profile-photos">
+              <span className="crm-label">補傳照片</span>
+              <CrmPhotoPickers
+                key={lead.photoIds.join("-")}
+                file={null}
+                disabled={photoBusy}
+                onChange={(f) => {
+                  void addPhoto(f);
+                }}
+              />
+            </div>
+          ) : null}
         </section>
       ) : null}
       {tab === "logs" ? (
@@ -816,11 +927,13 @@ function ProfileView({
               ))}
             </select>
             <NextField today={home.today} value={nextOn} onChange={setNextOn} />
+            <span className="crm-label">現場照片（選填）</span>
+            <CrmPhotoPickers file={logPhoto} onChange={setLogPhoto} />
             <div className="crm-row">
               <button type="button" className="btn" onClick={() => setLogOpen(false)}>
                 取消
               </button>
-              <button type="button" className="btn btn-primary" onClick={saveLog}>
+              <button type="button" className="btn btn-primary" onClick={() => void saveLog()}>
                 儲存
               </button>
             </div>
@@ -1049,7 +1162,15 @@ export function CrmPage() {
   const reload = () => {
     fetchCrmHome()
       .then((data) => {
-        setHome(data);
+        setHome({
+          ...data,
+          districts: data.districts?.length ? data.districts : [...CRM_DISTRICTS],
+          leads: data.leads.map((lead) => ({
+            ...lead,
+            district: lead.district ?? "",
+            photoIds: lead.photoIds ?? (lead.photoId ? [lead.photoId] : []),
+          })),
+        });
         setError("");
         window.dispatchEvent(new Event("crm-due-changed"));
       })

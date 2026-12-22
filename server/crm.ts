@@ -10,7 +10,26 @@ import { normalizeCrmPhoto } from "./crmPhotoProcess.js";
 
 export const CRM_STAGES = ["待首次聯繫", "需求確認中", "待確認", "已成交", "停滯待激活"] as const;
 export const CRM_PRODUCTS = ["旺寶 AI", "掃碼點餐", "碼牌", "POS 機", "收銀系統"] as const;
-export const CRM_DISTRICTS = ["中環", "銅鑼灣", "尖沙咀", "長沙灣", "香港仔", "灣仔"] as const;
+export const CRM_DISTRICTS = [
+  "中西區",
+  "灣仔區",
+  "東區",
+  "南區",
+  "油尖旺區",
+  "深水埗區",
+  "九龍城區",
+  "黃大仙區",
+  "觀塘區",
+  "葵青區",
+  "荃灣區",
+  "屯門區",
+  "元朗區",
+  "北區",
+  "大埔區",
+  "沙田區",
+  "西貢區",
+  "離島區",
+] as const;
 const CRM_REGION = "香港地區";
 const LOG_WAYS = ["首次拜訪", "上門拜訪", "電話"] as const;
 const LOG_RESULTS = ["順利", "有進展", "需關注"] as const;

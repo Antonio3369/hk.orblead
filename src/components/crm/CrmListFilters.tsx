@@ -1,4 +1,6 @@
+import { useMemo, useState } from "react";
 import type { CrmTimeFilter } from "@/utils/crmLeadFilters";
+import { filterDistrictsByQuery } from "@/utils/crmDistrictSearch";
 
 export type CrmListFilterState = {
   district: string;
@@ -20,10 +22,25 @@ export function CrmListFilters({
   onChange: (next: CrmListFilterState) => void;
 }) {
   const timeActive = value.time;
+  const [districtQuery, setDistrictQuery] = useState("");
+  const districtOptions = useMemo(
+    () => filterDistrictsByQuery(districts, districtQuery),
+    [districts, districtQuery]
+  );
   return (
     <div className="crm-filters">
       <div className="crm-filter-block">
         <span className="crm-label">地區</span>
+        <input
+          type="search"
+          className="crm-district-search"
+          placeholder="搜尋區域，例如：沙田"
+          value={districtQuery}
+          onChange={(e) => setDistrictQuery(e.target.value)}
+          autoComplete="off"
+          enterKeyHint="search"
+          aria-label="搜尋地區"
+        />
         <div className="crm-chips crm-chips--scroll">
           <button
             type="button"
@@ -32,7 +49,7 @@ export function CrmListFilters({
           >
             全部
           </button>
-          {districts.map((d) => (
+          {districtOptions.map((d) => (
             <button
               key={d}
               type="button"

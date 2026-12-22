@@ -7015,3 +7015,72 @@ body.shell-menu-open {
     align-items: stretch;
   }
 }
+
+.crm-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.crm-filter-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crm-chips--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+
+.crm-chip--sm {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  padding: 5px 10px;
+}
+
+.crm-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.crm-photo-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.crm-photo-thumb--loading {
+  min-height: 72px;
+}
+
+.crm-photo-pickers-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.crm-photo-pickers-row label.btn {
+  position: relative;
+  margin: 0;
+}
+
+.crm-address-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crm-profile-photos {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}

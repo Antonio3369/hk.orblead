@@ -98,6 +98,8 @@ function lead(input: {
   name: string;
   phone: string;
   region: string;
+  district?: string;
+  address?: string;
   products: string[];
   note: string;
   ownerId: number;
@@ -110,14 +112,16 @@ function lead(input: {
   const ins = db
     .prepare(
       `INSERT INTO crm_leads
-       (name, contact, phone, region, products, note, owner_user_id, stage, next_on, overdue, created_on)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (name, contact, phone, address, region, district, products, note, owner_user_id, stage, next_on, overdue, created_on)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.name,
       input.contact ?? "—",
       input.phone,
+      input.address ?? "",
       input.region,
+      input.district ?? "",
       JSON.stringify(input.products),
       input.note,
       input.ownerId,
@@ -161,6 +165,8 @@ export function seedSandboxCrm(): void {
     name: "灣仔茶餐廳",
     phone: "9123 4401",
     region: "香港地區",
+    district: "灣仔",
+    address: "軒尼詩道200號寫字樓21樓",
     products: ["碼牌"],
     note: "午市客人多，想先看碼牌",
     ownerId: sam,
@@ -177,6 +183,8 @@ export function seedSandboxCrm(): void {
     name: "銅鑼灣藥房",
     phone: "6988 2210",
     region: "香港地區",
+    district: "銅鑼灣",
+    address: "告士打道280號世貿中心8樓",
     products: ["掃碼點餐", "旺寶 AI"],
     note: "想同時上點餐和會員",
     ownerId: sam,
@@ -194,6 +202,8 @@ export function seedSandboxCrm(): void {
     name: "尖沙咀精品店",
     phone: "5110 8832",
     region: "香港地區",
+    district: "尖沙咀",
+    address: "彌敦道100號 The ONE 寫字樓15樓",
     products: ["POS 機"],
     note: "等老闆拍板機型",
     ownerId: sam,
@@ -212,6 +222,8 @@ export function seedSandboxCrm(): void {
     name: "中環咖啡",
     phone: "9330 1766",
     region: "香港地區",
+    district: "中環",
+    address: "皇后大道中99號中環中心28樓",
     products: ["收銀系統"],
     note: "上月已裝機",
     ownerId: sam,
@@ -234,6 +246,7 @@ export function seedSandboxCrm(): void {
     name: "旺角奶茶",
     phone: "6123 8800",
     region: "香港地區",
+    address: "旺角彌敦道688號頂好商業大廈12樓（舊資料未拆區域）",
     products: ["碼牌", "掃碼點餐"],
     note: "暫停，等裝修完",
     ownerId: winnie,
@@ -251,6 +264,8 @@ export function seedSandboxCrm(): void {
     name: "觀塘工廈食堂",
     phone: "6766 0908",
     region: "香港地區",
+    district: "長沙灣",
+    address: "長沙灣道909號瑞峰商業中心6樓",
     products: ["掃碼點餐"],
     note: "下週約見老闆",
     ownerId: winnie,

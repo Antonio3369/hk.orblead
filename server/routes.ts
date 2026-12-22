@@ -122,9 +122,11 @@ import {
   type SalesListSortKey,
 } from "./merchantInsights.js";
 import {
+  CRM_DISTRICTS,
   CRM_PRODUCTS,
   CRM_STAGES,
   CrmError,
+  addCrmLeadPhoto,
   countCrmDue,
   createCrmLead,
   getCrmHome,
@@ -137,6 +139,7 @@ import {
   setLeadStage,
   transferLeads,
   undoQuickFollow,
+  updateCrmLeadAddress,
 } from "./crm.js";
 
 function parseSalesListSort(raw: unknown): SalesListSortKey {
@@ -171,7 +174,7 @@ const followUpUpload = multer({
 });
 const crmPhotoUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 50 * 1024 * 1024, files: 1 },
 });
 
 export const apiRouter = Router();
@@ -388,6 +391,7 @@ apiRouter.get("/crm", (req, res) => {
     ...home,
     stages: CRM_STAGES,
     products: CRM_PRODUCTS,
+    districts: CRM_DISTRICTS,
     assignees: req.user!.role === "admin" ? listAssignees() : [],
     canTransfer: req.user!.role === "admin",
   });
@@ -421,7 +425,7 @@ apiRouter.get("/crm/photos/:id", (req, res) => {
   fs.createReadStream(filePath).pipe(res);
 });
 
-apiRouter.post("/crm/leads", crmPhotoUpload.single("photo"), (req, res) => {
+apiRouter.post("/crm/leads", crmPhotoUpload.single("photo"), async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     let products: unknown = body.products;
@@ -433,7 +437,7 @@ apiRouter.post("/crm/leads", crmPhotoUpload.single("photo"), (req, res) => {
       }
     }
     const file = req.file;
-    const lead = createCrmLead(
+    const lead = await createCrmLead(
       { id: req.user!.id, role: req.user!.role },
       { ...body, products },
       file
@@ -446,9 +450,47 @@ apiRouter.post("/crm/leads", crmPhotoUpload.single("photo"), (req, res) => {
   }
 });
 
-apiRouter.post("/crm/leads/:id/quick", (req, res) => {
+apiRouter.post("/crm/leads/:id/photos", crmPhotoUpload.single("photo"), async (req, res) => {
   try {
-    const lead = quickFollow({ id: req.user!.id, role: req.user!.role }, Number(req.params.id), req.body ?? {});
+    const file = req.file;
+    const lead = await addCrmLeadPhoto(
+      { id: req.user!.id, role: req.user!.role },
+      Number(req.params.id),
+      file
+        ? { buffer: file.buffer, originalname: file.originalname, mimetype: file.mimetype, size: file.size }
+        : undefined
+    );
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/leads/:id/address", (req, res) => {
+  try {
+    const lead = updateCrmLeadAddress(
+      { id: req.user!.id, role: req.user!.role },
+      Number(req.params.id),
+      req.body ?? {}
+    );
+    res.json({ lead });
+  } catch (err) {
+    sendCrmError(res, err);
+  }
+});
+
+apiRouter.post("/crm/leads/:id/quick", crmPhotoUpload.single("photo"), async (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+    const file = req.file;
+    const lead = await quickFollow(
+      { id: req.user!.id, role: req.user!.role },
+      Number(req.params.id),
+      body,
+      file
+        ? { buffer: file.buffer, originalname: file.originalname, mimetype: file.mimetype, size: file.size }
+        : undefined
+    );
     res.json({ lead });
   } catch (err) {
     sendCrmError(res, err);
@@ -477,9 +519,18 @@ apiRouter.post("/crm/leads/:id/stage", (req, res) => {
   }
 });
 
-apiRouter.post("/crm/leads/:id/logs", (req, res) => {
+apiRouter.post("/crm/leads/:id/logs", crmPhotoUpload.single("photo"), async (req, res) => {
   try {
-    const lead = logFollow({ id: req.user!.id, role: req.user!.role }, Number(req.params.id), req.body ?? {});
+    const body = req.body as Record<string, unknown>;
+    const file = req.file;
+    const lead = await logFollow(
+      { id: req.user!.id, role: req.user!.role },
+      Number(req.params.id),
+      body,
+      file
+        ? { buffer: file.buffer, originalname: file.originalname, mimetype: file.mimetype, size: file.size }
+        : undefined
+    );
     res.json({ lead });
   } catch (err) {
     sendCrmError(res, err);

@@ -692,16 +692,17 @@ body {
 
 .sidebar-toggle {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 14px);
   left: calc(env(safe-area-inset-left, 0px) + 14px);
   z-index: 80;
-  width: 40px;
+  min-width: 40px;
   height: 40px;
-  padding: 0;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -710,13 +711,29 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+.sidebar-toggle-bars {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sidebar-toggle-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
 .sidebar-toggle-bar {
   display: block;
-  width: 16px;
+  width: 14px;
   height: 2px;
   margin: 0 auto;
   border-radius: 1px;
-  background: var(--text-secondary);
+  background: var(--text);
 }
 
 .sidebar-nav {
@@ -949,7 +966,7 @@ body {
   --table-head-sticky-top: 76px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .app-shell--embedded {
     --table-head-sticky-top: calc(env(safe-area-inset-top, 0px) + 108px);
   }
@@ -963,7 +980,7 @@ body {
 
 .shell-header--embedded .shell-header-inner {
   max-width: none;
-  padding-top: 56px;
+  padding-top: 20px;
   padding-bottom: 14px;
 }
 
@@ -1697,7 +1714,8 @@ body {
   }
 }
 
-@media (max-width: 960px) {
+/* 手機（≤767）：側欄抽屜 + 頂欄「導航／登出」 */
+@media (max-width: 767px) {
   .app-sidebar {
     position: fixed;
     top: 0;
@@ -1755,9 +1773,14 @@ body {
     font-size: 0.78rem;
     background: var(--surface);
   }
+
+  .crm-tabbar {
+    left: 0;
+  }
 }
 
-@media (min-width: 900px) {
+/* 平板豎屏（768+）與桌面：側欄常駐，隱藏手機頂欄 */
+@media (min-width: 768px) {
   .sidebar-toggle,
   .sidebar-backdrop,
   .app-mobile-logout {
@@ -1767,10 +1790,6 @@ body {
   .scroll-to-top-btn {
     right: 24px;
     bottom: 24px;
-  }
-
-  .shell-header--embedded .shell-header-inner {
-    padding-top: 20px;
   }
 }
 
@@ -6960,11 +6979,6 @@ body.shell-menu-open {
   flex: 1;
 }
 
-@media (max-width: 960px) {
-  .crm-tabbar {
-    left: 0;
-  }
-}
 
 @media (max-width: 720px) {
   .crm-root {

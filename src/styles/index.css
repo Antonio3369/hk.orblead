@@ -1757,7 +1757,8 @@ body {
   }
 }
 
-@media (min-width: 900px) {
+/* 與 max-width: 960px 側欄抽屜一致：961px 起才視為桌面展開側欄 */
+@media (min-width: 961px) {
   .sidebar-toggle,
   .sidebar-backdrop,
   .app-mobile-logout {

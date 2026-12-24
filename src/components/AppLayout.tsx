@@ -71,9 +71,12 @@ export function AppLayout({ activeNav, onNavigate, children }: AppLayoutProps) {
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((v) => !v)}
         >
-          <span className="sidebar-toggle-bar" />
-          <span className="sidebar-toggle-bar" />
-          <span className="sidebar-toggle-bar" />
+          <span className="sidebar-toggle-bars" aria-hidden>
+            <span className="sidebar-toggle-bar" />
+            <span className="sidebar-toggle-bar" />
+            <span className="sidebar-toggle-bar" />
+          </span>
+          <span className="sidebar-toggle-label">導航</span>
         </button>
         <div className="app-content-body">{children}</div>
         <SiteLegalFooter className="site-legal-footer--shell" />

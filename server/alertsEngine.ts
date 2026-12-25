@@ -36,9 +36,7 @@ function recomputeAlertsForMerchantList(
 
       if (!triggered) continue;
 
-      const periodLabel = rule.period === "week" ? "週" : "月";
-      const dirLabel = rule.direction === "decrease" ? "下降" : "上升";
-      const message = `【預警】商戶「${m.name}」${periodLabel}環比${dirLabel} ${formatChangePercent(Math.abs(changePercent))}%（${previous.label} HKD ${previous.amount.toLocaleString()} → ${current.label} HKD ${current.amount.toLocaleString()}），已超過 ${rule.threshold_percent}% 閾值`;
+      const message = buildTriggeredAlertMessage(m.name, rule, current, previous, changePercent);
 
       insert.run(
         m.id,
@@ -52,6 +50,108 @@ function recomputeAlertsForMerchantList(
       );
     }
   }
+}
+
+function buildTriggeredAlertMessage(
+  merchantName: string,
+  rule: AlertRule,
+  current: { label: string; amount: number },
+  previous: { label: string; amount: number },
+  changePercent: number
+): string {
+  const periodLabel = rule.period === "week" ? "週" : "月";
+  const dirLabel = rule.direction === "decrease" ? "下降" : "上升";
+  return `【預警】商戶「${merchantName}」${periodLabel}環比${dirLabel} ${formatChangePercent(Math.abs(changePercent))}%（${previous.label} HKD ${previous.amount.toLocaleString()} → ${current.label} HKD ${current.amount.toLocaleString()}），已超過 ${rule.threshold_percent}% 閾值`;
+}
+
+function isRuleTriggered(rule: AlertRule, changePercent: number | null): boolean {
+  if (changePercent === null) return false;
+  return rule.direction === "decrease"
+    ? changePercent <= -rule.threshold_percent
+    : changePercent >= rule.threshold_percent;
+}
+
+/**
+ * 仅刷新各商户「当前预警槽位」（上周 / 上月环比），不碰历史周期预警行。
+ * 用于迁移、合并等需保留旧 current_label（如 7/6周、10月）的场景。
+ */
+export function recomputeCurrentPeriodAlertsForMerchants(merchantIds: number[]) {
+  const uniqueIds = [...new Set(merchantIds.filter((id) => id > 0))];
+  if (uniqueIds.length === 0) return;
+
+  const rules = db
+    .prepare("SELECT * FROM alert_rules WHERE enabled = 1 AND period IN ('week', 'month')")
+    .all() as unknown as AlertRule[];
+  if (rules.length === 0) return;
+
+  const placeholders = uniqueIds.map(() => "?").join(", ");
+  const merchants = db
+    .prepare(`SELECT id, name FROM merchants WHERE id IN (${placeholders})`)
+    .all(...uniqueIds) as { id: number; name: string }[];
+
+  const selectSlot = db.prepare(
+    `SELECT id, acknowledged FROM alerts WHERE merchant_id = ? AND period = ? AND current_label = ?`
+  );
+  const updateSlot = db.prepare(`
+    UPDATE alerts
+    SET previous_label = ?, current_amount = ?, previous_amount = ?, change_percent = ?, message = ?,
+        computed_at = datetime('now')
+    WHERE id = ?
+  `);
+  const insertSlot = db.prepare(`
+    INSERT INTO alerts
+    (merchant_id, period, current_label, previous_label, current_amount, previous_amount, change_percent, message)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const deleteSlot = db.prepare(`DELETE FROM alerts WHERE id = ?`);
+
+  runTransaction(() => {
+    for (const m of merchants) {
+      for (const rule of rules) {
+        const { current, previous, changePercent } = getPeriodChange(m.id, rule.period);
+        if (!current || !previous) continue;
+
+        const existing = selectSlot.get(m.id, rule.period, current.label) as
+          | { id: number; acknowledged: number }
+          | undefined;
+
+        if (!isRuleTriggered(rule, changePercent)) {
+          if (existing) deleteSlot.run(existing.id);
+          continue;
+        }
+
+        const message = buildTriggeredAlertMessage(
+          m.name,
+          rule,
+          current,
+          previous,
+          changePercent!
+        );
+
+        if (existing) {
+          updateSlot.run(
+            previous.label,
+            current.amount,
+            previous.amount,
+            changePercent,
+            message,
+            existing.id
+          );
+        } else {
+          insertSlot.run(
+            m.id,
+            rule.period,
+            current.label,
+            previous.label,
+            current.amount,
+            previous.amount,
+            changePercent,
+            message
+          );
+        }
+      }
+    }
+  });
 }
 
 /** 仅重算指定商户的预警（导入小批量新交易时用，避免全库扫描） */

@@ -1,5 +1,5 @@
 /**
- * 沙箱验证：商户编号优先导入匹配（Phase 1）
+ * 商户编号唯一匹配 — 自动化断言（无 jest）
  *
  * 用法：npx tsx tools/verify-import-matching.ts
  */
@@ -19,14 +19,6 @@ for (const ext of ["", "-wal", "-shm"]) {
 }
 
 process.env.DATABASE_PATH = dbPath;
-
-const warnings: string[] = [];
-const origWarn = console.warn.bind(console);
-console.warn = (...args: unknown[]) => {
-  const line = args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
-  warnings.push(line);
-  origWarn(...args);
-};
 
 function buildOrgReportXlsx(
   rows: Array<Record<string, string | number>>
@@ -86,96 +78,133 @@ async function main() {
     `INSERT INTO users (username, password_hash, display_name, role) VALUES (?, ?, ?, ?)`
   ).run("sam202512", hash, "Sam", "sales");
 
-  // 模拟库内 3 组重复编号之一：同编号两条商户
+  // 已有商户：同简称不同编号应拆成两家（新编号新建）
   db.prepare(
     `INSERT INTO merchants (name, sales_user_id, sales_name, merchant_code) VALUES (?, ?, ?, ?)`
-  ).run("安寶醫務中心", 2, "sam202512", "4490195739");
-  db.prepare(
-    `INSERT INTO merchants (name, sales_user_id, sales_name, merchant_code) VALUES (?, ?, ?, ?)`
-  ).run("安寶醫務中心（旺角）", 2, "sam202512", "4490195739");
-
-  const m1 = (
-    db.prepare(`SELECT id FROM merchants WHERE name = ?`).get("安寶醫務中心") as { id: number }
-  ).id;
-  const m2 = (
-    db.prepare(`SELECT id FROM merchants WHERE name = ?`).get("安寶醫務中心（旺角）") as { id: number }
+  ).run("共用簡稱店", 2, "sam202512", "1000000001");
+  const mOld = (
+    db.prepare(`SELECT id FROM merchants WHERE merchant_code = ?`).get("1000000001") as {
+      id: number;
+    }
   ).id;
 
-  const buf = buildOrgReportXlsx([
+  const buf1 = buildOrgReportXlsx([
     {
-      merchantName: "安寶醫務中心（旺角）",
-      merchantCode: "4490195739",
+      merchantName: "共用簡稱店",
+      merchantCode: "1000000002",
       txnTime: "2026-07-08 10:00:00",
       amount: 100,
       status: "成功",
       salesName: "sam202512",
-      orderNo: "VERIFY-ORDER-001",
+      orderNo: "VERIFY-CODE-001",
     },
     {
-      merchantName: "全新測試商戶",
+      merchantName: "全新編號店",
       merchantCode: "9999999999",
       txnTime: "2026-07-08 11:00:00",
       amount: 200,
       status: "成功",
       salesName: "sam202512",
-      orderNo: "VERIFY-ORDER-002",
+      orderNo: "VERIFY-CODE-002",
     },
     {
-      merchantName: "安寶醫務中心",
-      merchantCode: "1111111111",
+      merchantName: "共用簡稱店",
+      merchantCode: "1000000001",
       txnTime: "2026-07-08 12:00:00",
       amount: 50,
       status: "成功",
       salesName: "sam202512",
-      orderNo: "VERIFY-ORDER-003",
+      orderNo: "VERIFY-CODE-003",
+    },
+    {
+      merchantName: "缺編號行",
+      merchantCode: "",
+      txnTime: "2026-07-08 13:00:00",
+      amount: 10,
+      status: "成功",
+      salesName: "sam202512",
+      orderNo: "VERIFY-CODE-EMPTY",
     },
   ]);
 
-  const result = importTransactionFile(buf, "verify-org-report.xlsx", 1, "append");
-  assert(result.ok, `导入失败: ${result.errors?.join("; ")}`);
+  const r1 = importTransactionFile(buf1, "verify-code-match.xlsx", 1, "append");
+  assert(r1.ok, `导入失败: ${r1.errors?.join("; ")}`);
+  assert((r1.skippedEmptyMerchantCode ?? 0) === 1, "空编号应跳过 1 笔");
 
-  const txn1 = db
-    .prepare(`SELECT COUNT(*) c FROM transactions WHERE merchant_id = ? AND order_no = ?`)
-    .get(m1, "VERIFY-ORDER-003") as { c: number };
-  const txn2 = db
-    .prepare(`SELECT COUNT(*) c FROM transactions WHERE merchant_id = ? AND order_no = ?`)
-    .get(m2, "VERIFY-ORDER-001") as { c: number };
+  const txnOnOld = (
+    db
+      .prepare(
+        `SELECT COUNT(*) c FROM transactions WHERE merchant_id = ? AND order_no = ?`
+      )
+      .get(mOld, "VERIFY-CODE-003") as { c: number }
+  ).c;
+  assert(txnOnOld === 1, "已有编号应命中原商户");
+
+  const mNew2 = db
+    .prepare(
+      `SELECT m.id FROM merchants m JOIN transactions t ON t.merchant_id = m.id WHERE t.order_no = ?`
+    )
+    .get("VERIFY-CODE-001") as { id: number };
+  const code2Row = db
+    .prepare(`SELECT id, merchant_code FROM merchants WHERE merchant_code = ?`)
+    .get("1000000002") as { id: number; merchant_code: string };
+  assert(mNew2.id === code2Row.id && mNew2.id !== mOld, "同简称不同编号须新建商户");
+
   const txnNew = db
     .prepare(
-      `SELECT m.id, m.merchant_code FROM merchants m
-       JOIN transactions t ON t.merchant_id = m.id
-       WHERE t.order_no = ?`
+      `SELECT m.merchant_code FROM merchants m JOIN transactions t ON t.merchant_id = m.id WHERE t.order_no = ?`
     )
-    .get("VERIFY-ORDER-002") as { id: number; merchant_code: string };
-
-  assert(txn2.c === 1, "编号 4490195739 + 名称「旺角」应落到 id=" + m2);
-  assert(txn1.c === 1, "名称「安寶醫務中心」应按名称命中 id=" + m1 + "（编号冲突不覆盖）");
-  assert(txnNew?.merchant_code === "9999999999", "新商户应按编号创建");
-
-  const dupWarn = warnings.some((w) => w.includes("4490195739") && w.includes("对应"));
-  const conflictWarn = warnings.some(
-    (w) => w.includes("已有编号") && w.includes("1111111111")
-  );
-  assert(dupWarn, "应出现同编号多条商户告警");
-  assert(conflictWarn, "应出现编号冲突不覆盖告警");
+    .get("VERIFY-CODE-002") as { merchant_code: string };
+  assert(txnNew?.merchant_code === "9999999999", "新编号应新建商户");
 
   const merchantCount = (db.prepare(`SELECT COUNT(*) c FROM merchants`).get() as { c: number }).c;
-  assert(merchantCount === 3, `商户总数应为 3，实际 ${merchantCount}`);
+  assert(merchantCount === 3, `应有 3 家商户，实际 ${merchantCount}`);
 
-  console.log("\n✅ 沙箱导入匹配验证通过");
-  console.log("  - 同编号多条：按名称兜底到「旺角」商户");
-  console.log("  - 名称命中但编号冲突：保留原编号，打告警");
-  console.log("  - 新编号：新建商户并写入交易");
-  console.log(`  - 告警条数: ${warnings.length}`);
-  for (const w of warnings) console.log(`    ${w}`);
-  console.log(`\n临时库: ${dbPath}（可删除）`);
+  // 重复导入：订单归属不变
+  const beforeId = (
+    db
+      .prepare(`SELECT merchant_id FROM transactions WHERE order_no = ?`)
+      .get("VERIFY-CODE-001") as { merchant_id: number }
+  ).merchant_id;
+  const r2 = importTransactionFile(buf1, "verify-code-match.xlsx", 1, "append");
+  assert(r2.ok, "二次导入应成功");
+  assert((r2.imported ?? 0) === 0, "二次导入不应新增成功交易");
+  const afterId = (
+    db
+      .prepare(`SELECT merchant_id FROM transactions WHERE order_no = ?`)
+      .get("VERIFY-CODE-001") as { merchant_id: number }
+  ).merchant_id;
+  assert(beforeId === afterId, "重复导入不应改变订单归属");
+
+  // 保留前导 0（文本列）
+  const bufLead = buildOrgReportXlsx([
+    {
+      merchantName: "前导零店",
+      merchantCode: "0450222958",
+      txnTime: "2026-07-09 10:00:00",
+      amount: 1,
+      status: "成功",
+      salesName: "sam202512",
+      orderNo: "VERIFY-LEADING-ZERO",
+    },
+  ]);
+  importTransactionFile(bufLead, "leading-zero.xlsx", 1, "append");
+  const leadCode = db
+    .prepare(
+      `SELECT m.merchant_code FROM merchants m JOIN transactions t ON t.merchant_id = m.id WHERE t.order_no = ?`
+    )
+    .get("VERIFY-LEADING-ZERO") as { merchant_code: string };
+  assert(leadCode.merchant_code === "0450222958", "应保留前导 0");
+
+  console.log("\n✅ 商户编号导入匹配验证通过");
+  console.log("  - 仅按商户编号匹配，不按简称+业务员兜底");
+  console.log("  - 同简称不同编号 → 不同商户");
+  console.log("  - 空编号跳过并计数");
+  console.log("  - 重复导入不改已有订单归属");
+  console.log(`\n临时库: ${dbPath}`);
 }
 
 main().catch((e) => {
   console.error("\n❌", e instanceof Error ? e.message : e);
-  if (warnings.length) {
-    console.error("捕获告警:");
-    for (const w of warnings) console.error(`  ${w}`);
-  }
   process.exit(1);
 });

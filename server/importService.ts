@@ -3,6 +3,12 @@ import { recomputeAlertsForMerchants } from "./alertsEngine.js";
 import { repairAckAlertsFromFollowUps } from "./followUp.js";
 import { parseTransactionFile, type RawTransactionRow } from "./importParser.js";
 import { classifyPaymentChannel } from "./paymentChannel.js";
+import {
+  findMerchantIdByCodeOnly,
+  listMerchantsByCode,
+  normalizeMerchantCode,
+  pickMerchantAmongDuplicateCode,
+} from "./merchantImportMatch.js";
 import { repairFailureMerchantSales } from "./repairFailureSales.js";
 import { syncMerchantSalesAssignment } from "./userSync.js";
 import {
@@ -12,10 +18,6 @@ import {
 import { invalidateStatsCaches } from "./statsCache.js";
 
 const ORDER_NO_LOOKUP_CHUNK = 400;
-
-function merchantRowKey(row: { merchantName: string; salesName: string }): string {
-  return `${row.merchantName}|${row.salesName || ""}`;
-}
 
 /** 批量查文件内订单号是否已在库（避免逐行 SELECT，生产大库 + 慢盘时极慢） */
 function preloadExistingOrderNos(orderNos: string[]): Set<string> {
@@ -80,19 +82,11 @@ export function runImportPostProcessing(touchedMerchantIds: number[]) {
   syncMerchantSalesAssignment();
 }
 
-/** 单次导入内去重，避免同编号重复刷告警 */
 const duplicateCodeWarnings = new Set<string>();
-const codeConflictWarnings = new Set<string>();
 
 function clearImportMerchantWarnings() {
   duplicateCodeWarnings.clear();
-  codeConflictWarnings.clear();
   clearImportCaches();
-}
-
-function normalizeMerchantCode(code?: string): string | null {
-  const trimmed = code?.trim();
-  return trimmed ? trimmed : null;
 }
 
 function warnDuplicateMerchantCode(
@@ -104,21 +98,7 @@ function warnDuplicateMerchantCode(
   const ids = rows.map((r) => r.id).join(", ");
   const names = rows.map((r) => r.name).join(" | ");
   console.warn(
-    `[import] 商户编号 ${merchantCode} 对应 ${rows.length} 条商户记录 (ids=${ids}; names=${names})，已尝试按名称/销售兜底`
-  );
-}
-
-function warnMerchantCodeConflict(
-  merchantId: number,
-  existingCode: string,
-  incomingCode: string,
-  merchantName: string
-): void {
-  const key = `${merchantId}:${existingCode}:${incomingCode}`;
-  if (codeConflictWarnings.has(key)) return;
-  codeConflictWarnings.add(key);
-  console.warn(
-    `[import] 商户「${merchantName}」(id=${merchantId}) 已有编号 ${existingCode}，导入行编号为 ${incomingCode}，未覆盖`
+    `[import] 商户编号 ${merchantCode} 对应 ${rows.length} 条商户记录 (ids=${ids}; names=${names})，已记入保留的一条`
   );
 }
 
@@ -145,89 +125,12 @@ function resolveSalesUserId(salesName: string): number | null {
   return id;
 }
 
-/** 单次导入内：同商户多行只 upsert 一次 */
+/** 单次导入内：同商户编号多行只 upsert 一次 */
 const merchantUpsertCache = new Map<string, number>();
-
-type MerchantLookupRow = { id: number; name: string; sales_name: string | null };
-
-function findMerchantIdByCode(
-  merchantCode: string,
-  merchantName: string,
-  salesName: string
-): { id: number } | undefined {
-  const rows = db
-    .prepare(
-      `SELECT id, name, sales_name FROM merchants
-       WHERE merchant_code IS NOT NULL AND TRIM(merchant_code) = ?`
-    )
-    .all(merchantCode) as MerchantLookupRow[];
-  if (rows.length === 0) return undefined;
-  if (rows.length === 1) return { id: rows[0].id };
-
-  warnDuplicateMerchantCode(merchantCode, rows);
-
-  const sn = salesName.trim();
-  const exactNameAndSales = rows.find(
-    (r) =>
-      r.name === merchantName &&
-      (!sn || (r.sales_name || "").trim() === sn || !(r.sales_name || "").trim())
-  );
-  if (exactNameAndSales) return { id: exactNameAndSales.id };
-
-  const nameMatches = rows.filter((r) => r.name === merchantName);
-  if (nameMatches.length === 1) return { id: nameMatches[0].id };
-  if (nameMatches.length > 1 && sn) {
-    const bySales = nameMatches.find((r) => (r.sales_name || "").trim() === sn);
-    if (bySales) return { id: bySales.id };
-  }
-
-  return { id: rows[0].id };
-}
-
-function findMerchantIdByName(merchantName: string, salesName: string): { id: number } | undefined {
-  const exact = db
-    .prepare(
-      `SELECT id FROM merchants WHERE name = ? AND COALESCE(sales_name, '') = COALESCE(?, '') LIMIT 1`
-    )
-    .get(merchantName, salesName || "") as { id: number } | undefined;
-  if (exact) return exact;
-
-  const candidates = db
-    .prepare(`SELECT id, sales_name FROM merchants WHERE name = ?`)
-    .all(merchantName) as { id: number; sales_name: string | null }[];
-  if (candidates.length === 0) return undefined;
-  if (candidates.length === 1) return { id: candidates[0].id };
-
-  const sn = salesName.trim();
-  if (sn) {
-    const bySales = candidates.find((c) => (c.sales_name || "").trim() === sn);
-    if (bySales) return { id: bySales.id };
-  }
-  const withSales = candidates.find((c) => (c.sales_name || "").trim() !== "");
-  if (withSales) return { id: withSales.id };
-
-  return { id: candidates[0].id };
-}
-
-function findMerchantId(
-  merchantName: string,
-  salesName: string,
-  merchantCode?: string
-): { id: number; matchedBy: "code" | "name" } | undefined {
-  const code = normalizeMerchantCode(merchantCode);
-  if (code) {
-    const byCode = findMerchantIdByCode(code, merchantName, salesName);
-    if (byCode) return { id: byCode.id, matchedBy: "code" };
-  }
-  const byName = findMerchantIdByName(merchantName, salesName);
-  if (byName) return { id: byName.id, matchedBy: "name" };
-  return undefined;
-}
 
 let stmtMerchantMeta: ReturnType<typeof db.prepare> | null = null;
 let stmtUpdateMerchantSales: ReturnType<typeof db.prepare> | null = null;
 let stmtUpdateMerchantSalesNameIfEmpty: ReturnType<typeof db.prepare> | null = null;
-let stmtUpdateMerchantCode: ReturnType<typeof db.prepare> | null = null;
 let stmtInsertMerchant: ReturnType<typeof db.prepare> | null = null;
 
 function merchantStmts() {
@@ -242,7 +145,6 @@ function merchantStmts() {
     stmtUpdateMerchantSalesNameIfEmpty = db.prepare(
       `UPDATE merchants SET sales_name = ? WHERE id = ? AND COALESCE(sales_name, '') = ''`
     );
-    stmtUpdateMerchantCode = db.prepare(`UPDATE merchants SET merchant_code = ? WHERE id = ?`);
     stmtInsertMerchant = db.prepare(
       `INSERT INTO merchants (name, sales_user_id, sales_name, merchant_code) VALUES (?, ?, ?, ?)`
     );
@@ -251,7 +153,6 @@ function merchantStmts() {
     meta: stmtMerchantMeta!,
     updateSales: stmtUpdateMerchantSales!,
     updateSalesNameIfEmpty: stmtUpdateMerchantSalesNameIfEmpty!,
-    updateCode: stmtUpdateMerchantCode!,
     insert: stmtInsertMerchant!,
   };
 }
@@ -262,49 +163,49 @@ function upsertMerchant(row: {
   salesName: string;
 }): number {
   const incomingCode = normalizeMerchantCode(row.merchantCode);
-  // 不含导入行编号：同一商户多行编号不一致时仍能命中缓存（机构报表常见）
-  const cacheKey = `${row.merchantName}|${row.salesName || ""}`;
+  if (!incomingCode) {
+    throw new Error("upsertMerchant requires non-empty merchantCode");
+  }
+
+  const cacheKey = incomingCode;
   const cached = merchantUpsertCache.get(cacheKey);
   if (cached != null) return cached;
 
   const stmts = merchantStmts();
   const salesUserId = resolveSalesUserId(row.salesName);
-  const existing = findMerchantId(row.merchantName, row.salesName || "", incomingCode ?? undefined);
 
-  if (existing) {
-    const meta = stmts.meta.get(existing.id) as
+  const byCodeRows = listMerchantsByCode(incomingCode);
+  let merchantId: number;
+
+  if (byCodeRows.length > 0) {
+    if (byCodeRows.length > 1) {
+      warnDuplicateMerchantCode(incomingCode, byCodeRows);
+    }
+    merchantId = pickMerchantAmongDuplicateCode(incomingCode, byCodeRows).id;
+    const meta = stmts.meta.get(merchantId) as
       | { salesUserId: number | null; salesName: string | null; merchantCode: string | null }
       | undefined;
     if (salesUserId) {
       const sameSales =
         meta?.salesUserId === salesUserId && (meta?.salesName || "") === (row.salesName || "");
       if (!sameSales) {
-        stmts.updateSales.run(salesUserId, row.salesName, existing.id);
+        stmts.updateSales.run(salesUserId, row.salesName, merchantId);
       }
     } else if (row.salesName && !(meta?.salesName || "").trim()) {
-      stmts.updateSalesNameIfEmpty.run(row.salesName, existing.id);
+      stmts.updateSalesNameIfEmpty.run(row.salesName, merchantId);
     }
-    if (incomingCode) {
-      const currentCode = (meta?.merchantCode || "").trim();
-      if (!currentCode) {
-        stmts.updateCode.run(incomingCode, existing.id);
-      } else if (currentCode !== incomingCode) {
-        warnMerchantCodeConflict(existing.id, currentCode, incomingCode, row.merchantName);
-      }
-    }
-    merchantUpsertCache.set(cacheKey, existing.id);
-    return existing.id;
+  } else {
+    const result = stmts.insert.run(
+      row.merchantName,
+      salesUserId,
+      row.salesName || null,
+      incomingCode
+    );
+    merchantId = Number(result.lastInsertRowid);
   }
 
-  const result = stmts.insert.run(
-    row.merchantName,
-    salesUserId,
-    row.salesName || null,
-    incomingCode
-  );
-  const id = Number(result.lastInsertRowid);
-  merchantUpsertCache.set(cacheKey, id);
-  return id;
+  merchantUpsertCache.set(cacheKey, merchantId);
+  return merchantId;
 }
 
 /** 只補錄交易失敗單，不重複寫入成功交易 */
@@ -339,8 +240,13 @@ export function importFailureEventsOnly(
 
   let failuresImported = 0;
   let failuresSkipped = 0;
+  let skippedEmptyMerchantCode = 0;
   runTransaction(() => {
     for (const row of failureRows) {
+      if (!normalizeMerchantCode(row.merchantCode)) {
+        skippedEmptyMerchantCode++;
+        continue;
+      }
       const merchantId = upsertMerchant(row);
       const r = insertFailure.run(
         merchantId,
@@ -358,6 +264,10 @@ export function importFailureEventsOnly(
     }
   });
 
+  if (skippedEmptyMerchantCode > 0) {
+    errors.push(`已跳過 ${skippedEmptyMerchantCode} 條商戶編號為空的失敗記錄`);
+  }
+
   repairFailureMerchantSales();
   syncMerchantSalesAssignment();
 
@@ -366,6 +276,7 @@ export function importFailureEventsOnly(
     imported: 0,
     failuresImported,
     failuresSkipped,
+    skippedEmptyMerchantCode,
     parsedFailures: failureRows.length,
     merchants: 0,
     errors: [...errors, `已補錄 ${failuresImported} 條交易失敗（解析 ${failureRows.length} 條）`],
@@ -420,14 +331,16 @@ export function importTransactionFile(
     for (const row of rows) {
       const orderNo = row.orderNo?.trim() || null;
       if (orderNo && existingOrderNos.has(orderNo)) continue;
-      const key = merchantRowKey(row);
-      if (!warmMerchants.has(key)) warmMerchants.set(key, row);
+      const code = normalizeMerchantCode(row.merchantCode);
+      if (!code) continue;
+      if (!warmMerchants.has(code)) warmMerchants.set(code, row);
     }
     for (const row of warmMerchants.values()) upsertMerchant(row);
   }
 
   let imported = 0;
   let skipped = 0;
+  let skippedEmptyMerchantCode = 0;
   let cardRegionFilled = 0;
   let failuresImported = 0;
   let failuresSkipped = 0;
@@ -446,6 +359,11 @@ export function importTransactionFile(
         if (cardRegion && !emptyRegionFillByOrder.has(orderNo)) {
           emptyRegionFillByOrder.set(orderNo, cardRegion);
         }
+        continue;
+      }
+
+      if (!normalizeMerchantCode(row.merchantCode)) {
+        skippedEmptyMerchantCode++;
         continue;
       }
 
@@ -478,6 +396,10 @@ export function importTransactionFile(
     }
     cardRegionFilled = batchFillEmptyCardRegion(emptyRegionFillByOrder);
     for (const row of failureRows) {
+      if (!normalizeMerchantCode(row.merchantCode)) {
+        skippedEmptyMerchantCode++;
+        continue;
+      }
       const merchantId = upsertMerchant(row);
       const r = insertFailure.run(
         merchantId,
@@ -499,6 +421,10 @@ export function importTransactionFile(
     recomputeTxnDailySummariesAfterImport(mode, [...affectedSummaryDays]);
   });
 
+  if (skippedEmptyMerchantCode > 0) {
+    errors.push(`已跳過 ${skippedEmptyMerchantCode} 條商戶編號為空的記錄`);
+  }
+
   const hasNewData = imported > 0 || failuresImported > 0;
   if (hasNewData) {
     invalidateStatsCaches();
@@ -513,6 +439,7 @@ export function importTransactionFile(
     ok: true as const,
     imported,
     skipped,
+    skippedEmptyMerchantCode,
     cardRegionFilled,
     parsedSuccess: rows.length,
     failuresImported,
@@ -528,6 +455,7 @@ export function importTransactionFile(
 export function formatImportResultMessage(result: {
   imported?: number;
   skipped?: number;
+  skippedEmptyMerchantCode?: number;
   failuresImported?: number;
   failuresSkipped?: number;
   cardRegionFilled?: number;
@@ -536,13 +464,20 @@ export function formatImportResultMessage(result: {
   if (result.failuresOnly) {
     const imp = result.failuresImported ?? 0;
     const skip = result.failuresSkipped ?? 0;
-    return skip > 0
+    const emptyCode = result.skippedEmptyMerchantCode ?? 0;
+    let msg = skip > 0
       ? `新增 ${imp} 筆交易失敗，${skip} 筆因重複跳過`
       : `新增 ${imp} 筆交易失敗`;
+    if (emptyCode > 0) msg += `；${emptyCode} 筆商戶編號為空已跳過`;
+    return msg;
   }
   const imp = result.imported ?? 0;
   const skip = result.skipped ?? 0;
   let msg = skip > 0 ? `新增 ${imp} 筆成功交易，${skip} 筆因重複跳過` : `新增 ${imp} 筆成功交易`;
+  const emptyCode = result.skippedEmptyMerchantCode ?? 0;
+  if (emptyCode > 0) {
+    msg += `；${emptyCode} 筆商戶編號為空已跳過`;
+  }
   const filled = result.cardRegionFilled ?? 0;
   if (filled > 0) {
     msg += `；補寫空的卡歸屬地 ${filled} 筆`;
@@ -557,3 +492,6 @@ export function formatImportResultMessage(result: {
   }
   return msg;
 }
+
+/** @internal tests */
+export { findMerchantIdByCodeOnly, normalizeMerchantCode as normalizeMerchantCodeForImport };

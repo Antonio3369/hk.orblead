@@ -307,6 +307,18 @@ function cell(line: unknown[], idx: number | undefined): string {
   return String(line[idx] ?? "").trim();
 }
 
+/** 商户编号：按文本保留（Excel 若存成数字会丢前导 0，与单元格展示一致） */
+function merchantCodeCell(line: unknown[], idx: number | undefined): string {
+  if (idx === undefined) return "";
+  const raw = line[idx];
+  if (raw === null || raw === undefined) return "";
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    if (Number.isInteger(raw)) return String(raw);
+    return String(raw).trim();
+  }
+  return String(raw).trim();
+}
+
 function buildTxnName(
   txnName: string,
   txnType: string,
@@ -420,7 +432,7 @@ export function parseTransactionFile(
     const status = cell(line, extra.status);
 
     let merchantName = get("merchantName");
-    const merchantCode = get("merchantCode");
+    const merchantCode = merchantCodeCell(line, fieldIndexes.merchantCode);
     if ((zhifu || orgReport) && shortNameIdx >= 0) {
       const shortName = cell(line, shortNameIdx);
       if (shortName) merchantName = shortName;

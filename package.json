@@ -15,7 +15,10 @@
     "pack:deploy": "bash scripts/deploy-pack.sh",
     "pack:frontend": "bash scripts/deploy-frontend.sh",
     "deploy": "bash deploy/push-and-deploy.sh",
-    "email-import": "tsx server/emailImport/run.ts"
+    "email-import": "tsx server/emailImport/run.ts",
+    "test:import-matching": "tsx tools/verify-import-matching.ts",
+    "test:migrate-1224-fixture": "tsx tools/verify-migrate-merchant-code-1224-fixture.ts",
+    "migrate:merchant-code-1224": "tsx tools/migrate-merchant-code-align-1224.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

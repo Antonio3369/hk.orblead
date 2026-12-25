@@ -55,7 +55,7 @@ export function initSchema() {
       name TEXT NOT NULL,
       sales_user_id INTEGER REFERENCES users(id),
       sales_name TEXT,
-      UNIQUE(name, sales_name)
+      merchant_code TEXT
     );
 
     CREATE TABLE IF NOT EXISTS transactions (
@@ -132,6 +132,7 @@ export function initSchema() {
 
   migrateColumn("users", "enabled", "INTEGER NOT NULL DEFAULT 1");
   migrateColumn("merchants", "merchant_code", "TEXT");
+  migrateMerchantsDropNameSalesUnique();
   migrateColumn("transactions", "pay_wallet", "TEXT");
   migrateColumn("transactions", "payment_channel", "TEXT");
   migrateColumn("transactions", "order_no", "TEXT");
@@ -218,6 +219,62 @@ function migrateColumn(table: string, column: string, definition: string) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   if (!cols.some((c) => c.name === column)) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+/** 同一简称+业务员可对应多个不同编号商户（产品定稿） */
+function migrateMerchantsDropNameSalesUnique() {
+  const row = db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'merchants'`)
+    .get() as { sql: string } | undefined;
+  if (!row?.sql) return;
+  if (!row.sql.includes("UNIQUE(name, sales_name)")) return;
+
+  db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    db.exec(`
+      CREATE TABLE merchants_mig (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        sales_user_id INTEGER REFERENCES users(id),
+        sales_name TEXT,
+        merchant_code TEXT
+      );
+      INSERT INTO merchants_mig (id, name, sales_user_id, sales_name, merchant_code)
+        SELECT id, name, sales_user_id, sales_name, merchant_code FROM merchants;
+      DROP TABLE merchants;
+      ALTER TABLE merchants_mig RENAME TO merchants;
+      CREATE INDEX IF NOT EXISTS idx_merchants_sales ON merchants(sales_user_id);
+    `);
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
+  }
+}
+
+/** 合并重复编号后可选：merchant_code 唯一（仅当无重复编号时成功） */
+export function tryCreateMerchantCodeUniqueIndex(): { ok: boolean; reason?: string } {
+  const dup = db
+    .prepare(
+      `SELECT TRIM(merchant_code) as code, COUNT(*) as c FROM merchants
+       WHERE merchant_code IS NOT NULL AND TRIM(merchant_code) != ''
+       GROUP BY TRIM(merchant_code) HAVING COUNT(*) > 1 LIMIT 1`
+    )
+    .get() as { code: string; c: number } | undefined;
+  if (dup) {
+    return {
+      ok: false,
+      reason: `仍有重复商户编号 ${dup.code}（${dup.c} 条），未加唯一约束`,
+    };
+  }
+  try {
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_merchant_code_unique
+        ON merchants(merchant_code)
+        WHERE merchant_code IS NOT NULL AND TRIM(merchant_code) != ''
+    `);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? e.message : String(e) };
   }
 }
 

@@ -1,6 +1,39 @@
 import { db, runTransaction } from "./db.js";
-import { recomputeAlertsForMerchants } from "./alertsEngine.js";
+import { recomputeCurrentPeriodAlertsForMerchants } from "./alertsEngine.js";
 import { SUMMARY_TABLE, recomputeTxnDailySummariesForDays } from "./txnDailySummary.js";
+
+type AlertRow = {
+  id: number;
+  period: string;
+  current_label: string;
+  acknowledged: number;
+};
+
+/** 并入方预警迁到保留商户；同期同 label 合并为一条，任一 acknowledged 则保留 acknowledged */
+export function transferAlertsOnMerchantMerge(keepId: number, absorbId: number): void {
+  const absorbAlerts = db
+    .prepare(
+      `SELECT id, period, current_label, acknowledged FROM alerts WHERE merchant_id = ?`
+    )
+    .all(absorbId) as AlertRow[];
+
+  for (const a of absorbAlerts) {
+    const keepAlert = db
+      .prepare(
+        `SELECT id, acknowledged FROM alerts WHERE merchant_id = ? AND period = ? AND current_label = ?`
+      )
+      .get(keepId, a.period, a.current_label) as { id: number; acknowledged: number } | undefined;
+
+    if (keepAlert) {
+      if (a.acknowledged && !keepAlert.acknowledged) {
+        db.prepare(`UPDATE alerts SET acknowledged = 1 WHERE id = ?`).run(keepAlert.id);
+      }
+      db.prepare(`DELETE FROM alerts WHERE id = ?`).run(a.id);
+    } else {
+      db.prepare(`UPDATE alerts SET merchant_id = ? WHERE id = ?`).run(keepId, a.id);
+    }
+  }
+}
 
 /** 将 absorb 商户上的数据并入 keep，并删除 absorb（空商户行） */
 export function mergeMerchantRecords(keepId: number, absorbId: number): void {
@@ -55,26 +88,12 @@ export function mergeMerchantRecords(keepId: number, absorbId: number): void {
       absorbId
     );
 
-    const absorbAlerts = db
-      .prepare(`SELECT id, period, current_label FROM alerts WHERE merchant_id = ?`)
-      .all(absorbId) as { id: number; period: string; current_label: string }[];
-    for (const a of absorbAlerts) {
-      const clash = db
-        .prepare(
-          `SELECT id FROM alerts WHERE merchant_id = ? AND period = ? AND current_label = ?`
-        )
-        .get(keepId, a.period, a.current_label) as { id: number } | undefined;
-      if (clash) {
-        db.prepare(`DELETE FROM alerts WHERE id = ?`).run(a.id);
-      } else {
-        db.prepare(`UPDATE alerts SET merchant_id = ? WHERE id = ?`).run(keepId, a.id);
-      }
-    }
+    transferAlertsOnMerchantMerge(keepId, absorbId);
 
     db.prepare(`DELETE FROM ${SUMMARY_TABLE} WHERE merchant_id = ?`).run(absorbId);
     db.prepare(`DELETE FROM merchants WHERE id = ?`).run(absorbId);
   });
 
   recomputeTxnDailySummariesForDays(affectedDays);
-  recomputeAlertsForMerchants([keepId]);
+  recomputeCurrentPeriodAlertsForMerchants([keepId]);
 }

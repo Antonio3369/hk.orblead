@@ -16,9 +16,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseTransactionFile } from "../server/importParser.js";
+import { dayAfterYmd } from "../server/calendarMonth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TARGET_DAY = "2026-12-24";
+const TARGET_DAY_START = `${TARGET_DAY} 00:00:00`;
+const TARGET_DAY_END_EXCLUSIVE = `${dayAfterYmd(TARGET_DAY)} 00:00:00`;
 
 const MERGE_PAIRS: Array<{ keep: number; absorb: number; code: string }> = [
   { code: "5739822576", keep: 1156, absorb: 190 },
@@ -138,7 +141,7 @@ async function main() {
   );
   const { mergeMerchantRecords } = await import("../server/merchantMerge.js");
   const { recomputeTxnDailySummariesForDays } = await import("../server/txnDailySummary.js");
-  const { recomputeAlertsForMerchants } = await import("../server/alertsEngine.js");
+  const { recomputeCurrentPeriodAlertsForMerchants } = await import("../server/alertsEngine.js");
 
   initSchema();
 
@@ -147,13 +150,13 @@ async function main() {
       `SELECT COUNT(*) cnt, COALESCE(SUM(amount),0) amt FROM transactions
        WHERE txn_time >= ? AND txn_time < ?`
     )
-    .get(`${TARGET_DAY} 00:00:00`, `${TARGET_DAY} 23:59:59`) as { cnt: number; amt: number };
+    .get(TARGET_DAY_START, TARGET_DAY_END_EXCLUSIVE) as { cnt: number; amt: number };
 
   let txnWouldMove = 0;
   let failWouldMove = 0;
   let txnMismatch = 0;
   let failMismatch = 0;
-  let createMerchants = 0;
+  let merchantsCreated = 0;
   const merchantsToCreate = new Map<string, ReportOrder>();
   const touchedMerchantIds = new Set<number>();
 
@@ -164,7 +167,6 @@ async function main() {
     if (id != null) return id;
     merchantsToCreate.set(code, ord);
     if (dryRun) {
-      createMerchants++;
       return null;
     }
     const salesUserId = resolveSalesUserId(db, ord.salesName);
@@ -174,6 +176,7 @@ async function main() {
       )
       .run(ord.merchantName, salesUserId, ord.salesName || null, code);
     id = Number(ins.lastInsertRowid);
+    merchantsCreated++;
     touchedMerchantIds.add(id);
     return id;
   };
@@ -185,7 +188,7 @@ async function main() {
        JOIN merchants m ON m.id = t.merchant_id
        WHERE t.txn_time >= ? AND t.txn_time < ? AND t.order_no IS NOT NULL AND TRIM(t.order_no) != ''`
     )
-    .all(`${TARGET_DAY} 00:00:00`, `${TARGET_DAY} 23:59:59`) as {
+    .all(TARGET_DAY_START, TARGET_DAY_END_EXCLUSIVE) as {
     id: number;
     order_no: string;
     merchant_id: number;
@@ -199,7 +202,7 @@ async function main() {
        JOIN merchants m ON m.id = f.merchant_id
        WHERE f.txn_time >= ? AND f.txn_time < ? AND f.order_no IS NOT NULL AND TRIM(f.order_no) != ''`
     )
-    .all(`${TARGET_DAY} 00:00:00`, `${TARGET_DAY} 23:59:59`) as {
+    .all(TARGET_DAY_START, TARGET_DAY_END_EXCLUSIVE) as {
     id: number;
     order_no: string;
     merchant_id: number;
@@ -265,13 +268,17 @@ async function main() {
         merchantsToCreate.set(rep.merchantCode.trim(), rep);
       }
     }
-    createMerchants = merchantsToCreate.size;
   }
+
+  const createMerchantCount = apply ? merchantsCreated : merchantsToCreate.size;
 
   console.log("--- 订单迁回（仅 2026-12-24 且有订单号且报表有记录）---");
   console.log(`成功交易编号不一致: ${txnMismatch} 笔（将迁 ${apply ? "已迁" : "拟迁"} ${txnWouldMove}）`);
   console.log(`失败记录编号不一致: ${failMismatch} 笔（将迁 ${apply ? "已迁" : "拟迁"} ${failWouldMove}）`);
-  console.log(`需新建商户（按编号）: ${createMerchants}`);
+  console.log(
+    `需新建商户（按编号）: ${createMerchantCount}` +
+      (apply && merchantsCreated > 0 ? `（已新建 ${merchantsCreated}）` : "")
+  );
 
   if (apply) {
     for (const pair of MERGE_PAIRS) {
@@ -290,7 +297,7 @@ async function main() {
 
     recomputeTxnDailySummariesForDays([TARGET_DAY]);
     const ids = [...touchedMerchantIds].filter((id) => id > 0);
-    if (ids.length) recomputeAlertsForMerchants(ids);
+    if (ids.length) recomputeCurrentPeriodAlertsForMerchants(ids);
 
     const uniqueIdx = tryCreateMerchantCodeUniqueIndex();
     if (uniqueIdx.ok) {
@@ -322,7 +329,7 @@ async function main() {
       `SELECT COUNT(*) cnt, COALESCE(SUM(amount),0) amt FROM transactions
        WHERE txn_time >= ? AND txn_time < ?`
     )
-    .get(`${TARGET_DAY} 00:00:00`, `${TARGET_DAY} 23:59:59`) as { cnt: number; amt: number };
+    .get(TARGET_DAY_START, TARGET_DAY_END_EXCLUSIVE) as { cnt: number; amt: number };
 
   console.log("\n--- 当日交易总额（迁回/合并前后应一致）---");
   console.log(

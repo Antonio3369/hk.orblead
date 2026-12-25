@@ -18,6 +18,7 @@
     "email-import": "tsx server/emailImport/run.ts",
     "test:import-matching": "tsx tools/verify-import-matching.ts",
     "test:migrate-1224-fixture": "tsx tools/verify-migrate-merchant-code-1224-fixture.ts",
+    "test:migrate-alerts-historical": "tsx tools/verify-migrate-alerts-historical.ts",
     "migrate:merchant-code-1224": "tsx tools/migrate-merchant-code-align-1224.ts"
   },
   "dependencies": {

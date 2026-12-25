@@ -37,7 +37,7 @@ npm run migrate:merchant-code-1224 -- --apply \
   --report-54516643 ...
 ```
 
-步骤：按两份机构报表订单号迁回 `transactions` / `card_failure_events` → 合并 spec 中 6 组重复编号 → 重算当日日汇总与预警 → 若无重复编号则尝试 `merchant_code` 唯一索引。
+步骤：按两份机构报表订单号迁回 `transactions` / `card_failure_events`（当日窗口为 `[00:00:00, 次日 00:00:00)`）→ 合并 spec 中 6 组重复编号（历史预警迁到保留商户，同期 label 合并且保留 acknowledged）→ 重算当日日汇总 → **仅**用 `recomputeCurrentPeriodAlertsForMerchants` 刷新当前周/月预警槽位（不删除 `7/6周`、`10月` 等历史行）→ 若无重复编号则尝试 `merchant_code` 唯一索引。
 
 完整预览与保留 id 见仓库内 `spec-merchant-code-align.md`（或 PR 附件）。
 

@@ -6,6 +6,7 @@ export type NavKey =
   | "alerts"
   | "merchants"
   | "cardFailures"
+  | "riskMerchantPool"
   | "mastercardRank"
   | "overseasCards"
   | "tigerTeam"
@@ -34,6 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "crm", label: "客戶跟進", icon: "crm", section: "main" },
   { key: "alerts", label: "交易預警", icon: "alerts", section: "main" },
   { key: "cardFailures", label: "交易失敗", icon: "failures", section: "main" },
+  { key: "riskMerchantPool", label: "風險商戶池", icon: "riskPool", section: "main" },
   { key: "overseasCards", label: "境外卡交易", icon: "overseasCard", section: "main" },
   { key: "mastercardRank", label: "萬事達排名", icon: "mastercard", section: "main" },
   { key: "admin", label: "後臺管理", icon: "admin", section: "footer", roles: ["admin"] },

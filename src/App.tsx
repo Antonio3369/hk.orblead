@@ -10,6 +10,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { MerchantPage } from "@/pages/MerchantPage";
 import { MerchantsPage } from "@/pages/MerchantsPage";
 import { CardFailuresPage } from "@/pages/CardFailuresPage";
+import { RiskMerchantPoolPage } from "@/pages/RiskMerchantPoolPage";
 import { MastercardRankPage } from "@/pages/MastercardRankPage";
 import { OverseasCardPage } from "@/pages/OverseasCardPage";
 import { LeaderTeamPage } from "@/pages/LeaderTeamPage";
@@ -30,6 +31,7 @@ type MainView =
   | "dashboard"
   | "alerts"
   | "cardFailures"
+  | "riskMerchantPool"
   | "mastercardRank"
   | "overseasCards"
   | "admin"
@@ -62,13 +64,20 @@ type View =
       salesOversight?: SalesOversightContext;
     };
 
-type ListScrollKey = "alerts" | "merchants" | "cardFailures" | "mastercardRank" | "overseasCards";
+type ListScrollKey =
+  | "alerts"
+  | "merchants"
+  | "cardFailures"
+  | "riskMerchantPool"
+  | "mastercardRank"
+  | "overseasCards";
 
 function isListScrollKey(from: MerchantFrom): from is ListScrollKey {
   return (
     from === "alerts" ||
     from === "merchants" ||
     from === "cardFailures" ||
+    from === "riskMerchantPool" ||
     from === "mastercardRank" ||
     from === "overseasCards"
   );
@@ -98,6 +107,8 @@ function merchantBackLabel(from: MerchantFrom): string {
       return "返回商戶列表";
     case "cardFailures":
       return "返回交易失敗";
+    case "riskMerchantPool":
+      return "返回風險商戶池";
     case "mastercardRank":
       return "返回萬事達排名";
     case "overseasCards":
@@ -134,6 +145,7 @@ function activeNavFromView(view: View): NavKey | null {
     if (view.from === "alerts" || view.from === "salesOversightDetail") return "alerts";
     if (view.from === "merchants") return "merchants";
     if (view.from === "cardFailures") return "cardFailures";
+    if (view.from === "riskMerchantPool") return "riskMerchantPool";
     if (view.from === "mastercardRank") return "mastercardRank";
     if (view.from === "overseasCards") return "overseasCards";
     if (view.from === "tigerTeamSales") return "tigerTeam";
@@ -150,6 +162,7 @@ function activeNavFromView(view: View): NavKey | null {
     view.type === "alerts" ||
     view.type === "merchants" ||
     view.type === "cardFailures" ||
+    view.type === "riskMerchantPool" ||
     view.type === "mastercardRank" ||
     view.type === "overseasCards" ||
     view.type === "tigerTeam" ||
@@ -307,6 +320,9 @@ function AppRoutes() {
     view.type === "merchants" || (view.type === "merchant" && view.from === "merchants");
   const showCardFailures =
     view.type === "cardFailures" || (view.type === "merchant" && view.from === "cardFailures");
+  const showRiskMerchantPool =
+    view.type === "riskMerchantPool" ||
+    (view.type === "merchant" && view.from === "riskMerchantPool");
   const showMastercardRank =
     view.type === "mastercardRank" || (view.type === "merchant" && view.from === "mastercardRank");
   const showOverseasCards =
@@ -414,6 +430,12 @@ function AppRoutes() {
       {showCardFailures ? (
         <div hidden={view.type !== "cardFailures"}>
           <CardFailuresPage onOpenMerchant={(id) => openMerchant(id, "cardFailures")} />
+        </div>
+      ) : null}
+
+      {showRiskMerchantPool ? (
+        <div hidden={view.type !== "riskMerchantPool"}>
+          <RiskMerchantPoolPage onOpenMerchant={(id) => openMerchant(id, "riskMerchantPool")} />
         </div>
       ) : null}
 

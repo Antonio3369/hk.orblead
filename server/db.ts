@@ -154,6 +154,7 @@ export function initSchema() {
   migrateColumn("crm_leads", "district", "TEXT NOT NULL DEFAULT ''");
   initInsightSettings();
   initTxnDailySummarySchema();
+  migrateRiskMerchantPoolTable();
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS follow_ups (
@@ -565,6 +566,20 @@ function dedupeTransactionOrderNos() {
       clear.run(row.order_no, row.keep_id);
     }
   });
+}
+
+function migrateRiskMerchantPoolTable() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS risk_merchant_pool (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      added_by_user_id INTEGER NOT NULL REFERENCES users(id),
+      added_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(merchant_id, added_by_user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_risk_pool_added_by ON risk_merchant_pool(added_by_user_id);
+    CREATE INDEX IF NOT EXISTS idx_risk_pool_merchant ON risk_merchant_pool(merchant_id);
+  `);
 }
 
 function backfillTransactionPaymentChannel() {

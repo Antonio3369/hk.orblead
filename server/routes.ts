@@ -5,6 +5,16 @@ import multer from "multer";
 import { db } from "./db.js";
 import { canReadMerchant } from "./access.js";
 import {
+  getRecent14DayTxnRange,
+  listMerchantRecent14DayTransactions,
+} from "./merchantRecentTransactions.js";
+import {
+  addMerchantToRiskPool,
+  getRiskPoolStatusForMerchant,
+  listRiskPoolForUser,
+  removeMerchantFromRiskPool,
+} from "./riskMerchantPool.js";
+import {
   adminOnly,
   authMiddleware,
   hashPassword,
@@ -608,12 +618,8 @@ apiRouter.get("/merchants/:id", (req, res) => {
     return;
   }
 
-  const transactions = db
-    .prepare(
-      `SELECT id, txn_name, txn_time, amount, detail FROM transactions
-       WHERE merchant_id = ? ORDER BY txn_time DESC LIMIT 500`
-    )
-    .all(id);
+  const recent14 = listMerchantRecent14DayTransactions(id);
+  const riskPool = getRiskPoolStatusForMerchant(req.user!.id, req.user!.role, id);
 
   const periods = (["day", "week", "month"] as PeriodType[]).map((p) => ({
     period: p,
@@ -623,10 +629,85 @@ apiRouter.get("/merchants/:id", (req, res) => {
 
   res.json({
     merchant,
-    transactions,
+    recent14DayTransactions: recent14.transactions,
+    recent14DayRange: recent14.range,
+    riskPool,
     periods,
     limitProfile: getMerchantLimitProfile(id),
   });
+});
+
+apiRouter.get("/risk-merchant-pool", (req, res) => {
+  const rows = listRiskPoolForUser(req.user!.id, req.user!.role);
+  const range = getRecent14DayTxnRange();
+  res.json({ entries: rows, rangeLabel: range.label });
+});
+
+apiRouter.get("/risk-merchant-pool/:merchantId/transactions", (req, res) => {
+  const merchantId = Number(req.params.merchantId);
+  const merchant = db
+    .prepare(`SELECT id, sales_user_id FROM merchants WHERE id = ?`)
+    .get(merchantId) as { id: number; sales_user_id: number | null } | undefined;
+  if (!merchant) {
+    res.status(404).json({ error: "商戶不存在" });
+    return;
+  }
+  if (!canReadMerchant(req.user!.role, req.user!.id, merchant.sales_user_id)) {
+    res.status(403).json({ error: "無權查看該商戶" });
+    return;
+  }
+  const poolRows = listRiskPoolForUser(req.user!.id, req.user!.role).filter(
+    (e) => e.merchantId === merchantId
+  );
+  if (poolRows.length === 0) {
+    res.status(404).json({ error: "風險池無此商戶記錄" });
+    return;
+  }
+  const recent14 = listMerchantRecent14DayTransactions(merchantId);
+  res.json({ transactions: recent14.transactions, range: recent14.range });
+});
+
+apiRouter.post("/risk-merchant-pool", (req, res) => {
+  const merchantId = Number((req.body as { merchantId?: number }).merchantId);
+  if (!merchantId) {
+    res.status(400).json({ error: "缺少 merchantId" });
+    return;
+  }
+  try {
+    const result = addMerchantToRiskPool(req.user!.id, req.user!.role, merchantId);
+    const status = getRiskPoolStatusForMerchant(req.user!.id, req.user!.role, merchantId);
+    res.json({ ...result, riskPool: status });
+  } catch (e) {
+    const code = e instanceof Error ? e.message : "";
+    if (code === "NOT_FOUND") {
+      res.status(404).json({ error: "商戶不存在" });
+      return;
+    }
+    if (code === "FORBIDDEN") {
+      res.status(403).json({ error: "無權操作該商戶" });
+      return;
+    }
+    throw e;
+  }
+});
+
+apiRouter.delete("/risk-merchant-pool/:id", (req, res) => {
+  const id = Number(req.params.id);
+  try {
+    removeMerchantFromRiskPool(req.user!.id, id);
+    res.json({ ok: true });
+  } catch (e) {
+    const code = e instanceof Error ? e.message : "";
+    if (code === "NOT_FOUND") {
+      res.status(404).json({ error: "記錄不存在" });
+      return;
+    }
+    if (code === "FORBIDDEN") {
+      res.status(403).json({ error: "僅可移出自己加入的商戶" });
+      return;
+    }
+    throw e;
+  }
 });
 
 apiRouter.get("/card-failures", (req, res) => {

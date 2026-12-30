@@ -3147,6 +3147,30 @@ body {
 
 .merchant-meta {
   margin: -8px 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.risk-pool-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface);
+}
+
+.risk-pool-toggle input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--warn);
 }
 
 .tabs-secondary {

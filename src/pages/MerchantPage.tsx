@@ -14,10 +14,14 @@ import {
   formatHkd,
   type MerchantLimitProfile,
   type PeriodBucket,
-  type Transaction,
 } from "@/api/client";
 import { AppShell } from "@/components/AppShell";
+import { MerchantRecent14DayTxnsTable, type Recent14DayTxnRow } from "@/components/MerchantRecent14DayTxnsTable";
 import { PageLoader } from "@/components/PageLoader";
+import {
+  RiskPoolMerchantToggle,
+  type RiskPoolStatus,
+} from "@/components/RiskPoolMerchantToggle";
 
 const PERIOD_LABEL = { day: "日", week: "週", month: "月" } as const;
 const PERIOD_RANGE = { day: "近31日", week: "近8週", month: "近3個月" } as const;
@@ -272,7 +276,9 @@ function MerchantLimitPanel({ profile }: { profile: MerchantLimitProfile }) {
 export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }: MerchantPageProps) {
   const [name, setName] = useState("");
   const [salesName, setSalesName] = useState("");
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [recent14, setRecent14] = useState<Recent14DayTxnRow[]>([]);
+  const [recent14Label, setRecent14Label] = useState("");
+  const [riskPool, setRiskPool] = useState<RiskPoolStatus | null>(null);
   const [limitProfile, setLimitProfile] = useState<MerchantLimitProfile | null>(null);
   const [periods, setPeriods] = useState<
     Array<{
@@ -292,14 +298,18 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
     setLoading(true);
     api<{
       merchant: { name: string; salesName: string };
-      transactions: Transaction[];
+      recent14DayTransactions: Recent14DayTxnRow[];
+      recent14DayRange: { label: string };
+      riskPool: RiskPoolStatus;
       periods: typeof periods;
       limitProfile: MerchantLimitProfile;
     }>(`/merchants/${merchantId}`)
       .then((d) => {
         setName(d.merchant.name);
         setSalesName(d.merchant.salesName);
-        setTransactions(d.transactions);
+        setRecent14(d.recent14DayTransactions);
+        setRecent14Label(d.recent14DayRange.label);
+        setRiskPool(d.riskPool);
         setLimitProfile(d.limitProfile);
         setPeriods(
           d.periods.map((p) => ({
@@ -334,6 +344,13 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
     >
       <div className="merchant-meta">
         <span className="alert-sales-tag">銷售 {salesName}</span>
+        {riskPool ? (
+          <RiskPoolMerchantToggle
+            merchantId={merchantId}
+            initial={riskPool}
+            onChange={setRiskPool}
+          />
+        ) : null}
       </div>
       <section className="change-cards">
         {periods.map((p) => (
@@ -385,34 +402,10 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
 
       <section className="panel">
         <h2 className="panel-title">交易明細</h2>
-        <div className="table-wrap table-wrap--stack">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>交易名稱</th>
-                <th>時間</th>
-                <th>金額</th>
-                <th>明細</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.map((t) => (
-                <tr key={t.id}>
-                  <td data-label="交易名稱">{t.txn_name}</td>
-                  <td data-label="時間" style={{ color: "var(--text-secondary)" }}>
-                    {new Date(t.txn_time).toLocaleString("zh-HK")}
-                  </td>
-                  <td className="amount-cell" data-label="金額">
-                    {formatHkd(t.amount)}
-                  </td>
-                  <td data-label="明細" style={{ color: "var(--text-secondary)", fontSize: "0.8rem" }}>
-                    {t.detail ?? "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <p className="panel-desc panel-desc-tight">
+          近 14 日（不含今天）全部交易 · {recent14Label || "—"} · 成功、失敗、撤銷與退款均列出
+        </p>
+        <MerchantRecent14DayTxnsTable rows={recent14} />
       </section>
     </AppShell>
   );

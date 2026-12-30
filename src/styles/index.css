@@ -3173,6 +3173,18 @@ body {
   accent-color: var(--warn);
 }
 
+.risk-pool-toggle-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.risk-pool-toggle-error {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .tabs-secondary {
   margin-top: -4px;
   margin-bottom: 16px;

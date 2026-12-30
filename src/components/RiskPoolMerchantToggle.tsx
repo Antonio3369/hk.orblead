@@ -20,6 +20,7 @@ export function RiskPoolMerchantToggle({
 }: RiskPoolMerchantToggleProps) {
   const [status, setStatus] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const sync = (next: RiskPoolStatus) => {
     setStatus(next);
@@ -29,6 +30,7 @@ export function RiskPoolMerchantToggle({
   const toggle = async () => {
     if (busy) return;
     setBusy(true);
+    setError(null);
     try {
       if (status.inPoolByViewer && status.viewerPoolEntryId != null) {
         await api(`/risk-merchant-pool/${status.viewerPoolEntryId}`, { method: "DELETE" });
@@ -40,24 +42,29 @@ export function RiskPoolMerchantToggle({
       } else {
         const res = await api<{ riskPool: RiskPoolStatus }>("/risk-merchant-pool", {
           method: "POST",
-          body: JSON.stringify({ merchantId }),
+          json: { merchantId },
         });
         sync(res.riskPool);
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "操作失敗，請稍後重試");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <label className="risk-pool-toggle">
-      <input
-        type="checkbox"
-        checked={status.inPoolByViewer}
-        disabled={busy}
-        onChange={() => void toggle()}
-      />
-      <span>{status.inPoolByViewer ? "已加入風險商戶池" : "加入風險商戶池"}</span>
-    </label>
+    <div className="risk-pool-toggle-wrap">
+      <label className="risk-pool-toggle">
+        <input
+          type="checkbox"
+          checked={status.inPoolByViewer}
+          disabled={busy}
+          onChange={() => void toggle()}
+        />
+        <span>{status.inPoolByViewer ? "已加入風險商戶池" : "加入風險商戶池"}</span>
+      </label>
+      {error ? <p className="form-error risk-pool-toggle-error">{error}</p> : null}
+    </div>
   );
 }

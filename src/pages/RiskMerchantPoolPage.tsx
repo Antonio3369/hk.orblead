@@ -34,6 +34,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [txnCache, setTxnCache] = useState<Record<number, Recent14DayTxnRow[]>>({});
   const [txnLoading, setTxnLoading] = useState<Record<number, boolean>>({});
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadList = () => {
     setLoading(true);
@@ -72,18 +73,23 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
   const removeEntry = async (entry: PoolEntry) => {
     if (!entry.canRemove) return;
     if (!window.confirm(`確定移出「${entry.merchantName}」？`)) return;
-    await api(`/risk-merchant-pool/${entry.id}`, { method: "DELETE" });
-    setExpanded((prev) => {
-      const n = { ...prev };
-      delete n[entry.merchantId];
-      return n;
-    });
-    setTxnCache((prev) => {
-      const n = { ...prev };
-      delete n[entry.merchantId];
-      return n;
-    });
-    loadList();
+    setActionError(null);
+    try {
+      await api(`/risk-merchant-pool/${entry.id}`, { method: "DELETE" });
+      setExpanded((prev) => {
+        const n = { ...prev };
+        delete n[entry.merchantId];
+        return n;
+      });
+      setTxnCache((prev) => {
+        const n = { ...prev };
+        delete n[entry.merchantId];
+        return n;
+      });
+      loadList();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "移出失敗，請稍後重試");
+    }
   };
 
   const colSpan = showSalesColumn ? 7 : 6;
@@ -94,6 +100,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
       subtitle={`人為監控 · 交易明細為近 14 日（不含今天）${rangeLabel ? ` · ${rangeLabel}` : ""}`}
     >
       <section className="panel">
+        {actionError ? <p className="form-error">{actionError}</p> : null}
         <p className="panel-desc">
           由銷售、主管、經理或管理員手動加入；僅<strong>加入者本人</strong>可移出。
           可見範圍按「誰加的」劃分：銷售僅見自己加的；主管另見團隊銷售所加（主管自己加的不對隊員展示）；

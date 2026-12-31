@@ -49,6 +49,11 @@ export function defaultListMonthYm(): string {
   return addMonthsToYm(currentMonthYm(), -1);
 }
 
+/** 商戶列表頁初次打開：當前自然月（本月 1 日至昨日口徑由 listMerchantsForUser 處理）。 */
+export function defaultMerchantsListMonthYm(): string {
+  return currentMonthYm();
+}
+
 export function monthYmToLabel(ym: string): string {
   const [, m] = ym.split("-").map(Number);
   return `${m}月`;

@@ -49,6 +49,50 @@ function trim(value: string | null | undefined): string {
   return (value ?? "").trim();
 }
 
+function normalizedTxnText(payWallet: string, txnName: string): string {
+  return `${payWallet} ${txnName}`.toLowerCase().replace(/[_\s·]+/g, " ");
+}
+
+/** 名稱或錢包已能辨識為微信／支付寶（含 ALIPAY、wx-CN/HK） */
+export function hasIdentifiedWechatAlipayProvider(
+  payWallet: string | null | undefined,
+  txnName: string
+): boolean {
+  const wallet = trim(payWallet);
+  if (wallet === "ALIPAY_CN" || wallet === "ALIPAY_HK" || wallet === "wx-CN" || wallet === "wx-HK") {
+    return true;
+  }
+  const raw = normalizedTxnText(wallet, txnName);
+  if (
+    /\bwechat\b/.test(raw) ||
+    /\bweixin\b/.test(raw) ||
+    /\balipay\b/.test(raw) ||
+    /\bwx cn\b/.test(raw) ||
+    /\bwx hk\b/.test(raw)
+  ) {
+    return true;
+  }
+  if (
+    txnName.includes("微信") ||
+    txnName.includes("支付寶") ||
+    txnName.includes("支付宝")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** pay_wallet 為空、名稱含掃碼且無法辨識微信／支付寶 → 未識別掃碼 */
+export function isUnidentifiedScanTransaction(
+  payWallet: string | null | undefined,
+  txnName: string
+): boolean {
+  if (trim(payWallet)) return false;
+  const name = trim(txnName);
+  if (!name.includes("扫码") && !name.includes("掃碼")) return false;
+  return !hasIdentifiedWechatAlipayProvider("", txnName);
+}
+
 /** 與 SQL CASE 保持一致，供單測與導入後校驗 */
 export function classifyPaymentChannelBreakdown(
   payWallet: string | null | undefined,
@@ -98,7 +142,7 @@ export function classifyPaymentChannelBreakdown(
     return "octopus";
   }
 
-  if (!wallet && (name === "扫码" || name === "掃碼")) return "unidentified_scan";
+  if (isUnidentifiedScanTransaction(payWallet, txnName)) return "unidentified_scan";
 
   return "other";
 }
@@ -135,7 +179,17 @@ export const PAYMENT_CHANNEL_BREAKDOWN_CASE_SQL = `CASE
     OR INSTR(t.txn_name, '八达通') > 0
   THEN 'octopus'
   WHEN TRIM(COALESCE(t.pay_wallet, '')) = ''
-    AND TRIM(t.txn_name) IN ('扫码', '掃碼')
+    AND (INSTR(t.txn_name, '扫码') > 0 OR INSTR(t.txn_name, '掃碼') > 0)
+    AND NOT (
+      INSTR(t.txn_name, '微信') > 0
+      OR INSTR(t.txn_name, '支付寶') > 0
+      OR INSTR(t.txn_name, '支付宝') > 0
+      OR LOWER(t.txn_name) LIKE '%wechat%'
+      OR LOWER(t.txn_name) LIKE '%weixin%'
+      OR LOWER(t.txn_name) LIKE '%alipay%'
+      OR LOWER(t.txn_name) LIKE '%wx-cn%'
+      OR LOWER(t.txn_name) LIKE '%wx-hk%'
+    )
   THEN 'unidentified_scan'
   ELSE 'other'
 END`;

@@ -38,7 +38,7 @@ export function PaymentChannelSharePanel({ snapshot, compactTitle }: PaymentChan
       <div className="panel-intro">
         <h2 className="panel-title">渠道占比</h2>
         <p className="panel-desc panel-desc-tight">
-          {snapshot.mtdLabel} · 成功消費（amount &gt; 0）
+          {snapshot.mtdLabel} · 成功消費，不含退款和撤銷
           {!compactTitle ? (
             <>
               {" "}

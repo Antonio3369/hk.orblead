@@ -1657,7 +1657,7 @@ body {
 }
 
 .payment-channel-share-metric--count .payment-channel-share-bar {
-  background: var(--primary-soft, #93c5fd);
+  background: #3d9b84;
 }
 
 .payment-channel-share-metric--amount .payment-channel-share-bar {

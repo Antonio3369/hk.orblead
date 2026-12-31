@@ -20,6 +20,9 @@ const cases: [string, string, string][] = [
   ["AMEX_CARD", "", "amex"],
   ["", "octopus 八達通", "octopus"],
   ["", "掃碼", "unidentified_scan"],
+  ["", "消費 · 扫码", "unidentified_scan"],
+  ["", "消費 · 掃碼", "unidentified_scan"],
+  ["", "微信 · 扫码", "other"],
   ["UNKNOWN_WALLET", "其他", "other"],
 ];
 

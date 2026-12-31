@@ -357,6 +357,7 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
         {riskPool ? (
           <RiskPoolMerchantToggle
             merchantId={merchantId}
+            merchantName={name}
             initial={riskPool}
             onChange={setRiskPool}
           />

@@ -15,11 +15,14 @@ interface PoolEntry {
   merchantCode: string | null;
   salesUserId: number | null;
   salesName: string;
-  addedByUserId: number;
-  addedByName: string;
-  addedByRole: string;
   addedAt: string;
+  addNote: string | null;
   canRemove: boolean;
+}
+
+function formatPoolAddNote(note: string | null | undefined): string {
+  const text = note?.trim();
+  return text ? text : "—";
 }
 
 interface RiskMerchantPoolPageProps {
@@ -92,7 +95,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
     }
   };
 
-  const colSpan = showSalesColumn ? 7 : 6;
+  const colSpan = showSalesColumn ? 6 : 5;
 
   return (
     <AppShell
@@ -113,7 +116,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
           <div className="empty-state">
             <p>風險商戶池暫無商戶</p>
             <p className="muted" style={{ marginTop: 8, fontSize: "0.85rem" }}>
-              在商戶詳情頁勾選「加入風險商戶池」即可加入
+              在商戶詳情頁點擊「加入風險商戶池」即可加入
             </p>
           </div>
         ) : (
@@ -124,7 +127,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
                   <th>商戶編號</th>
                   <th>商戶名稱</th>
                   {showSalesColumn ? <th>歸屬銷售</th> : null}
-                  <th>加入者</th>
+                  <th>移入原因</th>
                   <th>加入時間</th>
                   <th className="data-table-actions" aria-label="操作" />
                 </tr>
@@ -140,7 +143,9 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
                         <strong>{e.merchantName}</strong>
                       </td>
                       {showSalesColumn ? <td data-label="歸屬銷售">{e.salesName}</td> : null}
-                      <td data-label="加入者">{e.addedByName}</td>
+                      <td data-label="移入原因" className="risk-pool-reason-cell">
+                        {formatPoolAddNote(e.addNote)}
+                      </td>
                       <td
                         data-label="加入時間"
                         style={{ color: "var(--text-secondary)", whiteSpace: "nowrap" }}

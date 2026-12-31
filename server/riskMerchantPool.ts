@@ -20,6 +20,7 @@ export interface RiskPoolRow {
   addedByName: string;
   addedByRole: UserRole;
   addedAt: string;
+  addNote: string | null;
   canRemove: boolean;
   transactions?: RecentMerchantTransaction[];
   rangeLabel?: string;
@@ -36,12 +37,13 @@ type PoolDbRow = {
   added_by_name: string;
   added_by_role: UserRole;
   added_at: string;
+  add_note: string | null;
 };
 
 function loadAllPoolRows(): PoolDbRow[] {
   return db
     .prepare(
-      `SELECT p.id, p.merchant_id, p.added_by_user_id, p.added_at,
+      `SELECT p.id, p.merchant_id, p.added_by_user_id, p.added_at, p.add_note,
         m.name as merchant_name, m.merchant_code, m.sales_user_id,
         COALESCE(NULLIF(TRIM(m.sales_name), ''), ms.display_name, '待分配') as sales_name,
         u.display_name as added_by_name, u.role as added_by_role
@@ -114,6 +116,7 @@ export function listRiskPoolForUser(
       addedByName: r.added_by_name,
       addedByRole: r.added_by_role,
       addedAt: r.added_at,
+      addNote: r.add_note?.trim() ? r.add_note.trim() : null,
       canRemove: r.added_by_user_id === viewerId,
     };
     if (options?.includeTransactions) {
@@ -149,10 +152,20 @@ export function getRiskPoolStatusForMerchant(
   };
 }
 
+const MAX_POOL_ADD_NOTE_LEN = 500;
+
+export function normalizeRiskPoolAddNote(raw: unknown): string | null {
+  if (raw == null) return null;
+  const text = String(raw).trim();
+  if (!text) return null;
+  return text.slice(0, MAX_POOL_ADD_NOTE_LEN);
+}
+
 export function addMerchantToRiskPool(
   viewerId: number,
   viewerRole: UserRole,
-  merchantId: number
+  merchantId: number,
+  addNote?: string | null
 ): { id: number } {
   const merchant = db
     .prepare(`SELECT id, sales_user_id FROM merchants WHERE id = ?`)
@@ -165,11 +178,12 @@ export function addMerchantToRiskPool(
     .get(merchantId, viewerId) as { id: number } | undefined;
   if (existing) return { id: existing.id };
 
+  const note = normalizeRiskPoolAddNote(addNote);
   const info = db
     .prepare(
-      `INSERT INTO risk_merchant_pool (merchant_id, added_by_user_id) VALUES (?, ?)`
+      `INSERT INTO risk_merchant_pool (merchant_id, added_by_user_id, add_note) VALUES (?, ?, ?)`
     )
-    .run(merchantId, viewerId);
+    .run(merchantId, viewerId, note);
   return { id: Number(info.lastInsertRowid) };
 }
 

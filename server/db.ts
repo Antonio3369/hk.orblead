@@ -580,6 +580,7 @@ function migrateRiskMerchantPoolTable() {
     CREATE INDEX IF NOT EXISTS idx_risk_pool_added_by ON risk_merchant_pool(added_by_user_id);
     CREATE INDEX IF NOT EXISTS idx_risk_pool_merchant ON risk_merchant_pool(merchant_id);
   `);
+  migrateColumn("risk_merchant_pool", "add_note", "TEXT");
 }
 
 function backfillTransactionPaymentChannel() {

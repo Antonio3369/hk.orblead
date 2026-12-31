@@ -15,7 +15,6 @@ import {
 import {
   formatHkdWan,
   type AdminDashboardCharts,
-  type MerchantListSortKey,
   type PaymentChannelShareSnapshot,
 } from "@/api/client";
 import { PaymentChannelSharePanel } from "@/components/PaymentChannelSharePanel";
@@ -28,11 +27,9 @@ import {
   DAILY_CROSS_LAST_MONTH_COLOR,
   DailyCrossChartTooltip,
   DAILY_CROSS_TOOLTIP_PROPS,
-  HorizontalRankBoard,
   INSIGHT_BUCKET_ORDER,
   InsightMiniDonut,
   SalesIncrementRankTable,
-  type RankRow,
 } from "@/components/dashboardChartParts";
 
 interface AdminDashboardPanelProps {
@@ -43,10 +40,8 @@ interface AdminDashboardPanelProps {
   merchantCount: number;
   transactionFailures: { merchantCount: number; failureCount: number };
   onOpenAlerts: () => void;
-  onOpenMerchants: (viewSort?: MerchantListSortKey) => void;
-  onOpenMerchant: (id: number) => void;
+  onOpenMerchants: () => void;
   onOpenTigerTeamSales: (salesUserId: number) => void;
-  onOpenTigerTeam: () => void;
 }
 
 export function AdminDashboardPanel({
@@ -58,9 +53,7 @@ export function AdminDashboardPanel({
   transactionFailures,
   onOpenAlerts,
   onOpenMerchants,
-  onOpenMerchant,
   onOpenTigerTeamSales,
-  onOpenTigerTeam,
 }: AdminDashboardPanelProps) {
   const monthlyChartData = useMemo(
     () =>
@@ -102,27 +95,6 @@ export function AdminDashboardPanel({
       })),
     [charts.dailyMonthCross.points]
   );
-
-  const salesRowsTop10: RankRow[] = charts.salesRanking.sales.slice(0, 10).map((s) => ({
-    rank: s.rank,
-    id: s.id,
-    title: s.displayName,
-    amount: s.lastMonthAmount,
-    sharePercent: s.sharePercent,
-    meta: `活躍 ${s.activeMerchantCount} / 歸屬 ${s.assignedMerchantCount} 家`,
-  }));
-
-  const merchantRows: RankRow[] = charts.merchantBoxOffice.merchants.map((m) => ({
-    rank: m.rank,
-    id: m.id,
-    title: m.name,
-    subtitle: m.salesName ? `歸屬：${m.salesName}` : undefined,
-    amount: m.lastMonthAmount,
-    sharePercent: m.sharePercent,
-  }));
-
-  const maxSalesAmount = salesRowsTop10[0]?.amount ?? 1;
-  const maxMerchantShare = merchantRows[0]?.sharePercent ?? 1;
 
   return (
     <>
@@ -337,25 +309,6 @@ export function AdminDashboardPanel({
           onRowClick={onOpenTigerTeamSales}
         />
       ) : null}
-
-      <div className="admin-rank-duo">
-        <HorizontalRankBoard
-          title={`飛虎隊${charts.salesRanking.rankMonth}業績排名`}
-          rows={salesRowsTop10}
-          maxShare={salesRowsTop10[0]?.sharePercent ?? 1}
-          barScaleMax={maxSalesAmount}
-          onRowClick={onOpenTigerTeamSales}
-          footerAction={{ label: "查看飛虎隊 →", onClick: onOpenTigerTeam }}
-        />
-        <HorizontalRankBoard
-          title={`商戶票房榜 · Top 20`}
-          rows={merchantRows}
-          maxShare={maxMerchantShare}
-          onRowClick={onOpenMerchant}
-          previewLimit={5}
-          footerAction={{ label: "查看全部商戶 →", onClick: () => onOpenMerchants("lastMonthAmount") }}
-        />
-      </div>
     </>
   );
 }

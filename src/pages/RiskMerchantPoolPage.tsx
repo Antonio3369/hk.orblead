@@ -104,11 +104,6 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
     >
       <section className="panel">
         {actionError ? <p className="form-error">{actionError}</p> : null}
-        <p className="panel-desc">
-          由銷售、主管、經理或管理員手動加入；僅<strong>加入者本人</strong>可移出。
-          可見範圍按「誰加的」劃分：銷售僅見自己加的；主管另見團隊銷售所加（主管自己加的不對隊員展示）；
-          經理見管轄範圍內所加；管理員見全部。經理或管理員加入的記錄，下級在<strong>已有商戶查看權</strong>時可見條目本身。
-        </p>
 
         {loading ? (
           <PageLoader block />

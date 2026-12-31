@@ -2087,14 +2087,51 @@ body {
   filter: none;
 }
 
-/* 表格「查看」方案三：白底、藍邊、藍字，無漸變點陣 */
-.neo-button--solid-blue.neo-button--primary > div {
-  background: var(--surface);
-  border-color: var(--primary);
+/* 表格「查看」「詳情」方案 A：細藍邊、白底、藍字、小圓角，無 neo 黑框陰影 */
+.neo-button.neo-button--solid-blue {
+  padding: 0;
+  transform: none;
+  background: transparent;
+  border-radius: 8px;
+  box-shadow: none;
+  font-family: inherit;
+  font-weight: 600;
 }
 
-.neo-button--solid-blue.neo-button--primary > div::before {
+.neo-button.neo-button--solid-blue:hover,
+.neo-button.neo-button--solid-blue:active,
+.neo-button.neo-button--solid-blue:focus-visible {
+  transform: none;
+  box-shadow: none;
+}
+
+.neo-button.neo-button--solid-blue:focus-visible {
+  outline-color: var(--primary);
+  outline-style: solid;
+}
+
+.neo-button.neo-button--solid-blue.neo-button--primary > div {
+  background: var(--surface);
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+}
+
+.neo-button.neo-button--solid-blue > div::before {
   display: none;
+}
+
+.neo-button.neo-button--solid-blue:hover.neo-button--primary > div {
+  background: var(--primary-soft);
+}
+
+.neo-button.neo-button--solid-blue:active > div > span {
+  transform: none;
+}
+
+.neo-button.neo-button--solid-blue:disabled,
+.neo-button.neo-button--solid-blue:disabled:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .neo-button > div::before {

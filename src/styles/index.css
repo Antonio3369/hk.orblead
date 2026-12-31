@@ -2087,10 +2087,10 @@ body {
   filter: none;
 }
 
-/* 表格「查看」：純色藍底、無點陣紋理，白字更易讀 */
+/* 表格「查看」方案三：白底、藍邊、藍字，無漸變點陣 */
 .neo-button--solid-blue.neo-button--primary > div {
-  background: var(--primary-hover);
-  border-color: rgba(255, 255, 255, 0.4);
+  background: var(--surface);
+  border-color: var(--primary);
 }
 
 .neo-button--solid-blue.neo-button--primary > div::before {
@@ -2127,7 +2127,7 @@ body {
 }
 
 .neo-button--solid-blue.neo-button--primary > div > span {
-  color: #fff;
+  color: var(--primary);
   filter: none;
 }
 

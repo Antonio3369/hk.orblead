@@ -681,12 +681,20 @@ apiRouter.post("/risk-merchant-pool", (req, res) => {
     res.status(400).json({ error: "缺少 merchantId" });
     return;
   }
+  const addNote: string | null | undefined =
+    body.note === undefined
+      ? undefined
+      : body.note === null
+        ? null
+        : typeof body.note === "string"
+          ? body.note
+          : undefined;
   try {
     const result = addMerchantToRiskPool(
       req.user!.id,
       req.user!.role,
       merchantId,
-      body.note
+      addNote
     );
     const status = getRiskPoolStatusForMerchant(req.user!.id, req.user!.role, merchantId);
     res.json({ ...result, riskPool: status });

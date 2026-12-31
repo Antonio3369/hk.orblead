@@ -352,8 +352,7 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
       onBack={onBack}
       backLabel={backLabel}
     >
-      <div className="merchant-meta">
-        <span className="alert-sales-tag">銷售 {salesName}</span>
+      <div className="merchant-meta merchant-meta--actions-only">
         {riskPool ? (
           <RiskPoolMerchantToggle
             merchantId={merchantId}

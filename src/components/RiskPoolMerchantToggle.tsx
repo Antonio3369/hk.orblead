@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { api } from "@/api/client";
+import { RiskPoolConfirmDialog } from "@/components/RiskPoolConfirmDialog";
 
 export interface RiskPoolStatus {
   inPoolByViewer: boolean;
@@ -28,12 +28,6 @@ export function RiskPoolMerchantToggle({
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [joinNote, setJoinNote] = useState("");
-
-  useEffect(() => {
-    if (!confirm) return;
-    document.body.classList.add("modal-scroll-lock");
-    return () => document.body.classList.remove("modal-scroll-lock");
-  }, [confirm]);
 
   const sync = (next: RiskPoolStatus) => {
     setStatus(next);
@@ -87,7 +81,8 @@ export function RiskPoolMerchantToggle({
     setConfirm("join");
   };
 
-  const confirmTitle = confirm === "join" ? "確認加入" : "確認移出";
+  const confirmTitle =
+    confirm === "join" ? "確認加入" : confirm === "remove" ? "確認移出" : "";
   const confirmBody =
     confirm === "join"
       ? `確定將「${merchantName}」加入風險商戶池？`
@@ -111,7 +106,7 @@ export function RiskPoolMerchantToggle({
         ) : (
           <button
             type="button"
-            className="btn risk-pool-btn-join"
+            className="btn btn-risk-action"
             disabled={busy}
             onClick={openJoinConfirm}
           >
@@ -121,53 +116,30 @@ export function RiskPoolMerchantToggle({
         {error ? <p className="form-error risk-pool-actions-error">{error}</p> : null}
       </div>
 
-      {confirm
-        ? createPortal(
-            <div
-              className="risk-pool-confirm-backdrop"
-              onClick={closeConfirm}
-              role="presentation"
-            >
-              <div
-                className="risk-pool-confirm"
-                onClick={(e) => e.stopPropagation()}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="risk-pool-confirm-title"
-              >
-                <h3 id="risk-pool-confirm-title">{confirmTitle}</h3>
-                <p className="risk-pool-confirm-body">{confirmBody}</p>
-                {confirm === "join" ? (
-                  <label className="risk-pool-confirm-note">
-                    <span>移入原因（選填）</span>
-                    <textarea
-                      value={joinNote}
-                      onChange={(e) => setJoinNote(e.target.value)}
-                      placeholder="例如：連續兩週交易大幅下滑，需重點跟進"
-                      rows={3}
-                      maxLength={500}
-                      disabled={busy}
-                    />
-                  </label>
-                ) : null}
-                <div className="risk-pool-confirm-actions">
-                  <button type="button" className="btn" onClick={closeConfirm} disabled={busy}>
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn ${confirm === "remove" ? "btn-danger" : "risk-pool-btn-join"}`}
-                    onClick={() => void runConfirmed()}
-                    disabled={busy}
-                  >
-                    {confirmTitle}
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
+      <RiskPoolConfirmDialog
+        open={confirm != null}
+        title={confirmTitle}
+        body={confirmBody}
+        busy={busy}
+        confirmLabel={confirmTitle}
+        confirmClassName="btn btn-risk-action"
+        onCancel={closeConfirm}
+        onConfirm={() => void runConfirmed()}
+      >
+        {confirm === "join" ? (
+          <label className="risk-pool-confirm-note">
+            <span>移入原因（選填）</span>
+            <textarea
+              value={joinNote}
+              onChange={(e) => setJoinNote(e.target.value)}
+              placeholder="例如：連續兩週交易大幅下滑，需重點跟進"
+              rows={3}
+              maxLength={500}
+              disabled={busy}
+            />
+          </label>
+        ) : null}
+      </RiskPoolConfirmDialog>
     </>
   );
 }

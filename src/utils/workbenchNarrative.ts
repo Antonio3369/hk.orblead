@@ -29,6 +29,8 @@ export interface WorkbenchNarrativeInput {
   currentMonth: WorkbenchCurrentMonthSnapshot | null | undefined;
   buckets: AdminMerchantInsightBucket[] | null | undefined;
   teamUnread?: TeamUnreadHint[];
+  /** Hero / 概覽卡已展示本月 MTD 時，敘事「起」不再重複金額與日均環比 */
+  heroShowsCurrentMonthMtd?: boolean;
 }
 
 export interface WorkbenchNarrativeParts {
@@ -200,14 +202,20 @@ export function buildWorkbenchNarrative(input: WorkbenchNarrativeInput): Workben
   const currentMonth = hasCurrentMonthData(input.currentMonth) ? input.currentMonth : null;
 
   const openingParts: string[] = [];
+  const skipMtdInOpening = !!input.heroShowsCurrentMonthMtd;
+
   if (hasCompareMonths) {
     openingParts.push(buildMonthCompareOpening(input.role, compare));
   }
-  if (currentMonth) {
+  if (currentMonth && !skipMtdInOpening) {
     openingParts.push(buildCurrentMonthOpening(input.role, currentMonth));
   }
   if (!hasCompareMonths && currentMonth) {
-    openingParts.push("上月與上上月尚無完整對比數據，補齊後會自動更新環比。");
+    openingParts.push(
+      skipMtdInOpening
+        ? "上月與上上月尚無完整對比數據；本月累計見下方卡片，補齊後會自動更新環比。"
+        : "上月與上上月尚無完整對比數據，補齊後會自動更新環比。"
+    );
   }
 
   if (openingParts.length === 0) {

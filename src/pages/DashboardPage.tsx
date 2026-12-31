@@ -131,6 +131,7 @@ export function DashboardPage({
         monthCompare
       ),
       buckets,
+      heroShowsCurrentMonthMtd: isPersonalDashboard && !!overview.homeInsight,
       teamUnread: isLeader || isManager
         ? teamSales.map((s) => ({ displayName: s.displayName, unreadAlerts: s.unreadAlerts }))
         : undefined,
@@ -144,7 +145,17 @@ export function DashboardPage({
     overview.personalCharts,
     overview.homeInsight,
     teamSales,
+    isPersonalDashboard,
   ]);
+
+  const teamMtdTotal = useMemo(
+    () => teamSales.reduce((sum, row) => sum + row.mtdAmount, 0),
+    [teamSales]
+  );
+  const teamLastMonthTotal = useMemo(
+    () => teamSales.reduce((sum, row) => sum + row.lastMonthAmount, 0),
+    [teamSales]
+  );
 
   return (
     <AppShell
@@ -215,14 +226,14 @@ export function DashboardPage({
                 {isLeader ? (
                   <button
                     type="button"
-                    className="btn btn-sm btn-brutalist"
+                    className="btn btn-sm btn-primary"
                     title={`查看${teamMerchantsLabel}`}
                     onClick={() => onOpenMerchants()}
                   >
                     {teamMerchantsLabel} →
                   </button>
                 ) : (
-                  <button type="button" className="btn btn-sm btn-brutalist" onClick={() => onOpenMerchants()}>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => onOpenMerchants()}>
                     我的商戶 →
                   </button>
                 )}
@@ -239,14 +250,40 @@ export function DashboardPage({
             </section>
           ) : null}
 
-          {overview.channelShareMtd ? (
-            <PaymentChannelSharePanel snapshot={overview.channelShareMtd} />
+          {(isLeader || isManager) && teamSales.length > 0 ? (
+            <section className="panel dashboard-team-glance">
+              <h2 className="panel-title" style={{ fontSize: "1rem" }}>
+                團隊範圍快覽
+              </h2>
+              <div className="dashboard-stat-grid dashboard-stat-grid--duo">
+                <div className="dashboard-stat-card dashboard-stat-card--static">
+                  <span className="dashboard-stat-label">本月累計（團隊）</span>
+                  <span className="dashboard-stat-value">{formatHkd(teamMtdTotal)}</span>
+                  <span className="dashboard-stat-meta">
+                    {teamSales.length} 位銷售 · 合計本人歸屬商戶交易
+                  </span>
+                </div>
+                <div className="dashboard-stat-card dashboard-stat-card--static">
+                  <span className="dashboard-stat-label">上月交易（團隊）</span>
+                  <span className="dashboard-stat-value">{formatHkd(teamLastMonthTotal)}</span>
+                  <span className="dashboard-stat-meta">各成員上月額加總</span>
+                </div>
+              </div>
+            </section>
           ) : null}
 
-          {isLeader ? (
+          {overview.channelShareMtd ? (
+            <PaymentChannelSharePanel
+              snapshot={overview.channelShareMtd}
+              topChannelCount={5}
+              scopeNote={isLeader || isManager ? "本人歸屬商戶" : isAdmin ? "全機構" : "我的商戶"}
+            />
+          ) : null}
+
+          {isLeader || isManager ? (
             <p className="dashboard-scope-note panel-desc panel-desc-tight">
-              本頁圖表與統計為<strong>本人</strong>歸屬商戶；團隊合計與成員業績見「我的團隊」，商戶明細見「
-              {teamMerchantsLabel}」。
+              除「團隊範圍快覽」外，本頁其餘數字為<strong>本人</strong>歸屬商戶；成員排名見「
+              {isManager ? "管轄範圍" : "我的團隊"}」，商戶明細見「{teamMerchantsLabel}」。
             </p>
           ) : null}
 

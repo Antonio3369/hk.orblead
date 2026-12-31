@@ -1,9 +1,14 @@
+import { useMemo, useState } from "react";
 import { formatHkd, type PaymentChannelShareSnapshot } from "@/api/client";
 
 interface PaymentChannelSharePanelProps {
   snapshot: PaymentChannelShareSnapshot;
   /** 商戶詳情可省略總計副標 */
   compactTitle?: boolean;
+  /** 工作台等場景只先展示前 N 名，其餘可展開 */
+  topChannelCount?: number;
+  /** 統計範圍說明（不改口徑，僅標籤） */
+  scopeNote?: string;
 }
 
 function ShareBar({
@@ -32,12 +37,29 @@ function ShareBar({
   );
 }
 
-export function PaymentChannelSharePanel({ snapshot, compactTitle }: PaymentChannelSharePanelProps) {
+export function PaymentChannelSharePanel({
+  snapshot,
+  compactTitle,
+  topChannelCount,
+  scopeNote,
+}: PaymentChannelSharePanelProps) {
+  const [showAllChannels, setShowAllChannels] = useState(false);
+
+  const ranked = useMemo(() => {
+    return [...snapshot.channels].sort((a, b) => b.amount - a.amount || b.txnCount - a.txnCount);
+  }, [snapshot.channels]);
+
+  const limit = topChannelCount && topChannelCount > 0 ? topChannelCount : ranked.length;
+  const hasMore = limit < ranked.length;
+  const visible = showAllChannels || !hasMore ? ranked : ranked.slice(0, limit);
+  const hiddenCount = hasMore && !showAllChannels ? ranked.length - limit : 0;
+
   return (
     <section className="panel payment-channel-share">
       <div className="panel-intro">
         <h2 className="panel-title">渠道占比</h2>
         <p className="panel-desc panel-desc-tight">
+          {scopeNote ? <span className="payment-channel-scope">{scopeNote} · </span> : null}
           {snapshot.mtdLabel} · 成功消費，不含退款和撤銷
           {!compactTitle ? (
             <>
@@ -55,7 +77,7 @@ export function PaymentChannelSharePanel({ snapshot, compactTitle }: PaymentChan
         </span>
       </div>
       <ul className="payment-channel-share-list">
-        {snapshot.channels.map((row) => {
+        {visible.map((row) => {
           const isZero = row.txnCount === 0 && row.amount === 0;
           return (
             <li
@@ -81,6 +103,19 @@ export function PaymentChannelSharePanel({ snapshot, compactTitle }: PaymentChan
           );
         })}
       </ul>
+      {hasMore ? (
+        <div className="payment-channel-share-more">
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => setShowAllChannels((v) => !v)}
+          >
+            {showAllChannels
+              ? "收起渠道列表"
+              : `展開其餘 ${hiddenCount} 個渠道（共 ${ranked.length} 個）`}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

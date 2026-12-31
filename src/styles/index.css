@@ -847,6 +847,43 @@ body {
   text-align: center;
 }
 
+.sidebar-nav-group {
+  margin-top: 4px;
+}
+
+.sidebar-nav-group-toggle {
+  width: 100%;
+}
+
+.sidebar-nav-group-toggle--active {
+  color: var(--text);
+}
+
+.sidebar-nav-chevron {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.sidebar-nav-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 6px 8px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(55, 53, 47, 0.08);
+}
+
+.sidebar-nav-item--nested {
+  font-size: 0.88rem;
+  padding-left: 6px;
+}
+
+.sidebar-nav-item--nested .sidebar-nav-icon {
+  transform: scale(0.92);
+}
+
 .sidebar-nav-item--active .sidebar-nav-icon {
   opacity: 1;
 }
@@ -1040,6 +1077,53 @@ body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+}
+
+.dashboard-stat-grid--duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dashboard-team-glance {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.payment-channel-share-more {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.payment-channel-scope {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.merchant-list-period {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.merchant-list-period-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.merchant-list-period-sub {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+}
+
+.merchant-list-view-tabs {
+  margin-top: 4px;
+}
+
+.merchant-list-view-hint {
+  margin: 8px 0 14px;
+  font-size: 0.85rem;
 }
 
 .dashboard-stat-card {
@@ -1978,6 +2062,10 @@ body {
     overflow: hidden;
   }
 
+  body.sidebar-open .app-mobile-logout {
+    display: none;
+  }
+
   .app-mobile-logout {
     display: inline-flex;
     align-items: center;
@@ -2169,6 +2257,16 @@ body {
   background-color: var(--yellow-400);
   border: 2px solid rgba(255, 255, 255, 0.3);
   border-radius: 9999px;
+}
+
+.neo-button--primary > div {
+  background: linear-gradient(180deg, #4f8ef7 0%, #3b82f6 100%);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.neo-button--primary > div > span {
+  color: #fff;
+  filter: none;
 }
 
 .neo-button > div::before {
@@ -3397,6 +3495,10 @@ body {
   gap: 12px 16px;
 }
 
+.merchant-meta--actions-only {
+  justify-content: flex-end;
+}
+
 /* 嵌入詳情頁：避開 sticky 頁頭，勿用負 margin 上拉（會被頂欄遮住） */
 .app-shell--embedded .shell-main > .merchant-meta:first-child {
   margin-top: 12px;
@@ -3430,17 +3532,15 @@ body {
   border: 1px solid rgba(217, 119, 6, 0.25);
 }
 
-.risk-pool-btn-join {
+.btn-risk-action {
   background: linear-gradient(180deg, #f59e0b 0%, var(--warn) 100%);
   border-color: var(--warn);
   color: #fff;
   font-weight: 700;
-  padding: 10px 18px;
-  font-size: 0.92rem;
   box-shadow: 0 4px 14px rgba(217, 119, 6, 0.28);
 }
 
-.risk-pool-btn-join:hover:not(:disabled) {
+.btn-risk-action:hover:not(:disabled) {
   background: linear-gradient(180deg, var(--warn) 0%, #b45309 100%);
   border-color: #b45309;
 }
@@ -3555,7 +3655,7 @@ body {
     text-align: center;
   }
 
-  .risk-pool-btn-join,
+  .btn-risk-action,
   .risk-pool-btn-remove {
     width: 100%;
     justify-content: center;

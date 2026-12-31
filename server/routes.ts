@@ -68,6 +68,7 @@ import {
 import {
   addMonthsToYm,
   defaultListMonthYm,
+  defaultMerchantsListMonthYm,
   isYmCurrentMonth,
   listSelectableMonthYms,
   monthYmToLabel,
@@ -563,9 +564,10 @@ apiRouter.post("/crm/transfers", (req, res) => {
 
 apiRouter.get("/merchants", (req, res) => {
   const selectableMonths = listSelectableMonthYms(db);
-  let monthYm = parseMonthYmParam(req.query.month) ?? defaultListMonthYm();
+  const merchantsListDefaultYm = defaultMerchantsListMonthYm();
+  let monthYm = parseMonthYmParam(req.query.month) ?? merchantsListDefaultYm;
   if (!selectableMonths.includes(monthYm)) {
-    monthYm = defaultListMonthYm();
+    monthYm = merchantsListDefaultYm;
   }
   const merchants = listMerchantsForUser(req.user!.id, req.user!.role, { viewYm: monthYm });
   const prevYm = addMonthsToYm(monthYm, -1);

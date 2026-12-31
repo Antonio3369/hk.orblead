@@ -1,11 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/api/client";
 import { fetchCrmDueCount } from "@/api/crm";
 import { HomeEntryIconSvg } from "@/components/HomeEntryIcon";
-import { navItemLabel, type NavItem, type NavKey } from "@/config/navigation";
+import {
+  isMonitoringNavKey,
+  MONITORING_NAV_GROUP,
+  navItemLabel,
+  type NavItem,
+  type NavKey,
+} from "@/config/navigation";
 import { BRAND } from "@/config/branding";
 import { useAuth } from "@/context/AuthContext";
 
 function NavIcon({ kind }: { kind: NavItem["icon"] }) {
+  if (kind === "monitoring") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+        <circle cx="12" cy="12" r="2.5" />
+      </svg>
+    );
+  }
   if (kind === "dashboard") {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
@@ -64,13 +79,31 @@ interface SidebarNavProps {
 export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: SidebarNavProps) {
   const { user } = useAuth();
   const [dueCount, setDueCount] = useState(0);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
   const mainItems = items.filter((i) => i.section === "main");
   const footerItems = items.filter((i) => i.section === "footer");
+
+  const { standaloneMainItems, monitoringItems } = useMemo(() => {
+    const standalone: NavItem[] = [];
+    const monitoring: NavItem[] = [];
+    for (const item of mainItems) {
+      if (item.group === MONITORING_NAV_GROUP) monitoring.push(item);
+      else standalone.push(item);
+    }
+    return { standaloneMainItems: standalone, monitoringItems: monitoring };
+  }, [mainItems]);
+
+  const monitoringActive = activeNav != null && isMonitoringNavKey(activeNav);
+  const [monitoringOpen, setMonitoringOpen] = useState(monitoringActive);
+
+  useEffect(() => {
+    if (monitoringActive) setMonitoringOpen(true);
+  }, [monitoringActive]);
 
   useEffect(() => {
     if (!user) return;
     let stop = false;
-    const load = () => {
+    const loadCrm = () => {
       fetchCrmDueCount()
         .then((count) => {
           if (!stop) setDueCount(count);
@@ -79,19 +112,44 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
           if (!stop) setDueCount(0);
         });
     };
-    load();
-    window.addEventListener("crm-due-changed", load);
+    loadCrm();
+    window.addEventListener("crm-due-changed", loadCrm);
     return () => {
       stop = true;
-      window.removeEventListener("crm-due-changed", load);
+      window.removeEventListener("crm-due-changed", loadCrm);
     };
   }, [user]);
 
-  const renderItem = (item: NavItem) => (
+  useEffect(() => {
+    if (!user) return;
+    let stop = false;
+    const loadAlerts = () => {
+      api<{ alerts: Array<{ acknowledged: number }> }>("/alerts")
+        .then((data) => {
+          if (!stop) {
+            setUnreadAlerts(data.alerts.filter((a) => !a.acknowledged).length);
+          }
+        })
+        .catch(() => {
+          if (!stop) setUnreadAlerts(0);
+        });
+    };
+    loadAlerts();
+    const onFocus = () => loadAlerts();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      stop = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user]);
+
+  const renderItem = (item: NavItem, nested = false) => (
     <button
       key={item.key}
       type="button"
-      className={`sidebar-nav-item ${activeNav === item.key ? "sidebar-nav-item--active" : ""}`}
+      className={`sidebar-nav-item ${activeNav === item.key ? "sidebar-nav-item--active" : ""}${
+        nested ? " sidebar-nav-item--nested" : ""
+      }`}
       onClick={() => {
         onNavigate(item.key);
         onClose?.();
@@ -103,6 +161,9 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
       <span className="sidebar-nav-label">{user ? navItemLabel(item, user.role) : item.label}</span>
       {item.key === "crm" && dueCount > 0 ? (
         <span className="sidebar-nav-badge">{dueCount > 99 ? "99+" : dueCount}</span>
+      ) : null}
+      {item.key === "alerts" && unreadAlerts > 0 ? (
+        <span className="sidebar-nav-badge">{unreadAlerts > 99 ? "99+" : unreadAlerts}</span>
       ) : null}
     </button>
   );
@@ -116,10 +177,40 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
         </div>
       </div>
 
-      <div className="sidebar-nav-main">{mainItems.map(renderItem)}</div>
+      <div className="sidebar-nav-main">
+        {standaloneMainItems.map((item) => renderItem(item))}
+        {monitoringItems.length > 0 ? (
+          <div className="sidebar-nav-group">
+            <button
+              type="button"
+              className={`sidebar-nav-item sidebar-nav-group-toggle${
+                monitoringActive ? " sidebar-nav-group-toggle--active" : ""
+              }`}
+              aria-expanded={monitoringOpen}
+              onClick={() => setMonitoringOpen((v) => !v)}
+            >
+              <span className="sidebar-nav-icon">
+                <NavIcon kind="monitoring" />
+              </span>
+              <span className="sidebar-nav-label">監控</span>
+              {unreadAlerts > 0 ? (
+                <span className="sidebar-nav-badge">{unreadAlerts > 99 ? "99+" : unreadAlerts}</span>
+              ) : null}
+              <span className="sidebar-nav-chevron" aria-hidden>
+                {monitoringOpen ? "▾" : "▸"}
+              </span>
+            </button>
+            {monitoringOpen ? (
+              <div className="sidebar-nav-group-items">
+                {monitoringItems.map((item) => renderItem(item, true))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
       <div className="sidebar-nav-footer">
-        {footerItems.map(renderItem)}
+        {footerItems.map((item) => renderItem(item))}
         <div className="sidebar-user">
           <span className="sidebar-user-avatar">{user?.displayName?.charAt(0) ?? "?"}</span>
           <div className="sidebar-user-info">
@@ -135,10 +226,14 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
             </span>
           </div>
         </div>
-        <button type="button" className="sidebar-logout-btn" onClick={() => {
-          onLogout();
-          onClose?.();
-        }}>
+        <button
+          type="button"
+          className="sidebar-logout-btn"
+          onClick={() => {
+            onLogout();
+            onClose?.();
+          }}
+        >
           登出
         </button>
       </div>

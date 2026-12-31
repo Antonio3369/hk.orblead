@@ -1413,7 +1413,7 @@ export function AdminPage({ navResetKey = 0 }: AdminPageProps) {
                       ? "upload-progress-fill--pulse"
                       : ""
                   }`}
-                  style={{ width: `${Math.max(uploadPercent, uploadPhase === "idle" ? 0 : 4)}%` }}
+                  style={{ width: `${Math.max(uploadPercent, 4)}%` }}
                 />
               </div>
             </div>

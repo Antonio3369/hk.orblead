@@ -13,7 +13,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  formatHkd,
   formatHkdWan,
   type AdminDashboardCharts,
   type MerchantListSortKey,
@@ -187,7 +186,9 @@ export function AdminDashboardPanel({
                     cy?: number;
                     payload?: (typeof monthlyChartData)[0];
                   };
-                  if (cx == null || cy == null || !payload) return null;
+                  if (cx == null || cy == null || !payload) {
+                    return <circle cx={0} cy={0} r={0} fill="none" stroke="none" />;
+                  }
                   const current = payload.isCurrent;
                   return (
                     <circle

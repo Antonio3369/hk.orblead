@@ -84,7 +84,7 @@ export function SalesHomeInsightPanel({
           </h2>
           {!compact ? <p className="panel-desc panel-desc-tight">{snapshot.mtdLabel}</p> : null}
         </div>
-        <button type="button" className="btn btn-sm btn-brutalist" onClick={() => onOpenMerchants()}>
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => onOpenMerchants()}>
           {merchantsLabel} →
         </button>
       </div>

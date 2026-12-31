@@ -156,7 +156,8 @@ const MAX_POOL_ADD_NOTE_LEN = 500;
 
 export function normalizeRiskPoolAddNote(raw: unknown): string | null {
   if (raw == null) return null;
-  const text = String(raw).trim();
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
   if (!text) return null;
   return text.slice(0, MAX_POOL_ADD_NOTE_LEN);
 }

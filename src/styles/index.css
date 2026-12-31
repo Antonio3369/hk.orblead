@@ -1729,6 +1729,35 @@ body {
   }
 }
 
+/* 商戶詳情 · 交易成敗（緊貼渠道占比下方） */
+.merchant-txn-outcome {
+  margin-top: -4px;
+}
+
+.merchant-txn-outcome-metrics .payment-channel-share-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .merchant-txn-outcome-metrics {
+    display: block;
+  }
+
+  .merchant-txn-outcome-metrics .payment-channel-share-metric {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.merchant-txn-outcome-metric--success .payment-channel-share-bar {
+  background: var(--success, #0d9488);
+}
+
+.merchant-txn-outcome-metric--failure .payment-channel-share-bar {
+  background: var(--danger, #dc2626);
+}
+
 .overseas-share-meta {
   display: block;
   font-size: 0.74rem;

@@ -157,6 +157,14 @@ export interface PaymentChannelShareSnapshot {
   channels: PaymentChannelShareRow[];
 }
 
+export interface MerchantTxnOutcomeSnapshot {
+  mtdLabel: string;
+  successCount: number;
+  failureCount: number;
+  successPercent: number | null;
+  failurePercent: number | null;
+}
+
 export interface DashboardDayTrendPoint {
   date: string;
   label: string;

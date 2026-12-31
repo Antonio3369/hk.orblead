@@ -1729,33 +1729,104 @@ body {
   }
 }
 
-/* 商戶詳情 · 交易成敗（緊貼渠道占比下方） */
+/* 商戶詳情 · 交易成敗（單條左右占比，緊貼渠道占比下方） */
 .merchant-txn-outcome {
   margin-top: -4px;
 }
 
-.merchant-txn-outcome-metrics .payment-channel-share-metrics {
+.merchant-txn-outcome-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  padding: 4px 2px 0;
 }
 
-@media (min-width: 720px) {
-  .merchant-txn-outcome-metrics {
-    display: block;
-  }
-
-  .merchant-txn-outcome-metrics .payment-channel-share-metric {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+.merchant-txn-outcome-captions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
 }
 
-.merchant-txn-outcome-metric--success .payment-channel-share-bar {
+.merchant-txn-outcome-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.merchant-txn-outcome-caption--failure {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.merchant-txn-outcome-caption-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.merchant-txn-outcome-caption--success .merchant-txn-outcome-caption-title {
+  color: var(--success, #0d9488);
+}
+
+.merchant-txn-outcome-caption--failure .merchant-txn-outcome-caption-title {
+  color: var(--danger, #dc2626);
+}
+
+.merchant-txn-outcome-caption-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.76rem;
+  line-height: 1.25;
+}
+
+.merchant-txn-outcome-caption--failure .merchant-txn-outcome-caption-meta {
+  justify-content: flex-end;
+}
+
+.merchant-txn-outcome-caption-count {
+  color: var(--text-secondary);
+}
+
+.merchant-txn-outcome-caption-pct {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.merchant-txn-outcome-bar-track {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.merchant-txn-outcome-bar-segment {
+  height: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  transition: width 0.15s ease;
+}
+
+.merchant-txn-outcome-bar-segment--success {
   background: var(--success, #0d9488);
 }
 
-.merchant-txn-outcome-metric--failure .payment-channel-share-bar {
+.merchant-txn-outcome-bar-segment--failure {
   background: var(--danger, #dc2626);
+}
+
+@media (max-width: 719px) {
+  .merchant-txn-outcome-caption-meta {
+    font-size: 0.72rem;
+    gap: 4px;
+  }
 }
 
 .overseas-share-meta {

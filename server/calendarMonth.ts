@@ -106,16 +106,19 @@ export function earliestTransactionMonthYm(db: { prepare: (sql: string) => { get
   return row.ym && /^\d{4}-\d{2}$/.test(row.ym) ? row.ym : null;
 }
 
+/** 商戶列表月份下拉（僅 GET /merchants 使用）；始終包含當月以便預設與可選一致。 */
 export function listSelectableMonthYms(db: { prepare: (sql: string) => { get: () => unknown } }): string[] {
+  const current = currentMonthYm();
   const earliest = earliestTransactionMonthYm(db);
-  if (!earliest) return [defaultListMonthYm()];
+  if (!earliest) return [current];
   const months: string[] = [];
   let cursor = earliest;
-  const end = currentMonthYm();
+  const end = current;
   while (cursor <= end) {
     months.push(cursor);
     cursor = addMonthsToYm(cursor, 1);
   }
+  if (!months.includes(current)) months.push(current);
   return months;
 }
 

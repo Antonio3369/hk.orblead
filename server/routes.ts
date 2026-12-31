@@ -567,9 +567,7 @@ apiRouter.get("/merchants", (req, res) => {
   const merchantsListDefaultYm = defaultMerchantsListMonthYm();
   let monthYm = parseMonthYmParam(req.query.month) ?? merchantsListDefaultYm;
   if (!selectableMonths.includes(monthYm)) {
-    monthYm = selectableMonths.includes(merchantsListDefaultYm)
-      ? merchantsListDefaultYm
-      : (selectableMonths[selectableMonths.length - 1] ?? merchantsListDefaultYm);
+    monthYm = merchantsListDefaultYm;
   }
   const merchants = listMerchantsForUser(req.user!.id, req.user!.role, { viewYm: monthYm });
   const prevYm = addMonthsToYm(monthYm, -1);

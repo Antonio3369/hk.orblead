@@ -17,7 +17,9 @@ import {
   formatHkdWan,
   type AdminDashboardCharts,
   type MerchantListSortKey,
+  type PaymentChannelShareSnapshot,
 } from "@/api/client";
+import { PaymentChannelSharePanel } from "@/components/PaymentChannelSharePanel";
 import {
   CHART_TOOLTIP_STYLE,
   CHART_STATIC_PROPS,
@@ -36,6 +38,7 @@ import {
 
 interface AdminDashboardPanelProps {
   charts: AdminDashboardCharts;
+  channelShareMtd?: PaymentChannelShareSnapshot;
   unreadAlerts: number;
   totalAlerts: number;
   merchantCount: number;
@@ -49,6 +52,7 @@ interface AdminDashboardPanelProps {
 
 export function AdminDashboardPanel({
   charts,
+  channelShareMtd,
   unreadAlerts,
   totalAlerts,
   merchantCount,
@@ -142,6 +146,8 @@ export function AdminDashboardPanel({
           </div>
         </div>
       </section>
+
+      {channelShareMtd ? <PaymentChannelSharePanel snapshot={channelShareMtd} /> : null}
 
       <section className="panel admin-chart-panel admin-chart-panel--hero">
         <div className="panel-intro">

@@ -16,6 +16,7 @@
     "pack:frontend": "bash scripts/deploy-frontend.sh",
     "deploy": "bash deploy/push-and-deploy.sh",
     "email-import": "tsx server/emailImport/run.ts",
+    "test:payment-channel-breakdown": "tsx tools/verify-payment-channel-breakdown.ts",
     "test:import-matching": "tsx tools/verify-import-matching.ts",
     "test:migrate-1224-fixture": "tsx tools/verify-migrate-merchant-code-1224-fixture.ts",
     "test:migrate-alerts-historical": "tsx tools/verify-migrate-alerts-historical.ts",

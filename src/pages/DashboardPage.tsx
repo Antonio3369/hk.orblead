@@ -6,6 +6,7 @@ import {
   type AdminDashboardCharts,
   type MerchantListSortKey,
   type PersonalDashboardCharts,
+  type PaymentChannelShareSnapshot,
   type SalesHomeInsightSnapshot,
   type TigerTeamSalesRow,
   type WeeklyAlertDigest,
@@ -15,6 +16,7 @@ import { AppShell } from "@/components/AppShell";
 import { AlertDigestBanner } from "@/components/AlertDigestBanner";
 import { AdminDashboardPanel } from "@/components/AdminDashboardPanel";
 import { PersonalDashboardPanel } from "@/components/PersonalDashboardPanel";
+import { PaymentChannelSharePanel } from "@/components/PaymentChannelSharePanel";
 import { WorkbenchNarrative } from "@/components/WorkbenchNarrative";
 import { useAuth } from "@/context/AuthContext";
 import { BRAND } from "@/config/branding";
@@ -61,6 +63,7 @@ export function DashboardPage({
     personalCharts: undefined as PersonalDashboardCharts | undefined,
     alertDigest: undefined as WeeklyAlertDigest | undefined,
     homeInsight: undefined as SalesHomeInsightSnapshot | undefined,
+    channelShareMtd: undefined as PaymentChannelShareSnapshot | undefined,
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -173,6 +176,7 @@ export function DashboardPage({
           {narrative ? <WorkbenchNarrative parts={narrative} /> : null}
           <AdminDashboardPanel
             charts={overview.adminCharts}
+            channelShareMtd={overview.channelShareMtd}
             unreadAlerts={overview.unreadAlerts}
             totalAlerts={overview.totalAlerts}
             merchantCount={overview.merchantCount}
@@ -233,6 +237,10 @@ export function DashboardPage({
                 {isLeader ? "（本人）" : null}
               </p>
             </section>
+          ) : null}
+
+          {overview.channelShareMtd ? (
+            <PaymentChannelSharePanel snapshot={overview.channelShareMtd} />
           ) : null}
 
           {isLeader ? (

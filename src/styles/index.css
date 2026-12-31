@@ -1355,8 +1355,7 @@ body {
   color: var(--text-secondary);
 }
 
-.admin-chart-duo,
-.admin-rank-duo {
+.admin-chart-duo {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -1509,165 +1508,6 @@ body {
   height: 3px;
   border-radius: 2px;
   font-style: normal;
-}
-
-.admin-rank-panel {
-  padding-top: 16px;
-  min-width: 0;
-}
-
-.rank-board-wrap--preview {
-  position: relative;
-}
-
-.rank-board-wrap--preview::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 36px;
-  pointer-events: none;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), var(--surface));
-}
-
-.admin-rank-expand {
-  display: flex;
-  justify-content: center;
-  margin-top: 4px;
-}
-
-.rank-board-expand-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.rank-board-expand-icon {
-  transition: transform 0.2s ease;
-}
-
-.rank-board-expand-icon--open {
-  transform: rotate(180deg);
-}
-
-.rank-board-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rank-board-row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.rank-board-row:hover:not(:disabled) {
-  border-color: var(--primary-muted);
-  box-shadow: var(--shadow-sm);
-}
-
-.rank-board-row:disabled {
-  cursor: default;
-}
-
-.rank-board-rank {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.rank-board-body {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rank-board-bar-track {
-  position: relative;
-  height: 28px;
-  border-radius: 6px;
-  background: #f1f5f9;
-  overflow: hidden;
-}
-
-.rank-board-bar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: 6px;
-  min-width: 4px;
-}
-
-.rank-board-row--top1 .rank-board-bar {
-  background: #94a3b8;
-}
-
-.rank-board-row--top2 .rank-board-bar {
-  background: #ef4444;
-}
-
-.rank-board-row--top3 .rank-board-bar {
-  background: #1e3a8a;
-}
-
-.rank-board-row--rest .rank-board-bar {
-  background: #cbd5e1;
-}
-
-.rank-board-name {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  height: 100%;
-  padding: 0 10px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rank-board-sub,
-.rank-board-meta-line {
-  font-size: 0.76rem;
-  color: var(--text-muted);
-}
-
-.rank-board-value {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  white-space: nowrap;
-}
-
-.rank-board-value strong {
-  font-size: 0.82rem;
-  color: var(--text);
-}
-
-.rank-board-value span {
-  font-size: 0.76rem;
-  color: var(--text-secondary);
 }
 
 /* 渠道占比（本月 MTD · 筆數 / 金額橫條） */
@@ -2005,32 +1845,10 @@ body {
   white-space: nowrap;
 }
 
-.admin-rank-footer {
-  margin-top: 10px;
-  text-align: right;
-}
-
 @media (max-width: 960px) {
   .dashboard-charts-grid,
-  .admin-chart-duo,
-  .admin-rank-duo {
+  .admin-chart-duo {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .rank-board-row {
-    grid-template-columns: 24px minmax(0, 1fr);
-    grid-template-rows: auto auto;
-  }
-
-  .rank-board-value {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 4px;
-    border-top: 1px dashed var(--border-light);
   }
 }
 

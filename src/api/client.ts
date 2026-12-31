@@ -128,6 +128,35 @@ export interface SalesHomeInsightSnapshot {
   unreadAlertMerchantCount: number;
 }
 
+export type PaymentChannelBreakdownKey =
+  | "master"
+  | "visa"
+  | "alipay_cn"
+  | "wechat_cn"
+  | "alipay_hk"
+  | "wechat_hk"
+  | "unionpay"
+  | "amex"
+  | "octopus"
+  | "unidentified_scan"
+  | "other";
+
+export interface PaymentChannelShareRow {
+  key: PaymentChannelBreakdownKey;
+  label: string;
+  txnCount: number;
+  amount: number;
+  txnSharePercent: number;
+  amountSharePercent: number;
+}
+
+export interface PaymentChannelShareSnapshot {
+  mtdLabel: string;
+  totalTxnCount: number;
+  totalAmount: number;
+  channels: PaymentChannelShareRow[];
+}
+
 export interface DashboardDayTrendPoint {
   date: string;
   label: string;

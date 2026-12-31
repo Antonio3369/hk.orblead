@@ -13,10 +13,12 @@ import {
   formatChangePercent,
   formatHkd,
   type MerchantLimitProfile,
+  type PaymentChannelShareSnapshot,
   type PeriodBucket,
 } from "@/api/client";
 import { AppShell } from "@/components/AppShell";
 import { MerchantRecent14DayTxnsTable, type Recent14DayTxnRow } from "@/components/MerchantRecent14DayTxnsTable";
+import { PaymentChannelSharePanel } from "@/components/PaymentChannelSharePanel";
 import { PageLoader } from "@/components/PageLoader";
 import {
   RiskPoolMerchantToggle,
@@ -292,6 +294,7 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
     }>
   >([]);
   const [chartPeriod, setChartPeriod] = useState<"day" | "week" | "month">("month");
+  const [channelShareMtd, setChannelShareMtd] = useState<PaymentChannelShareSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -303,6 +306,7 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
       riskPool: RiskPoolStatus;
       periods: typeof periods;
       limitProfile: MerchantLimitProfile;
+      channelShareMtd: PaymentChannelShareSnapshot;
     }>(`/merchants/${merchantId}`)
       .then((d) => {
         setName(d.merchant.name);
@@ -311,6 +315,7 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
         setRecent14Label(d.recent14DayRange.label);
         setRiskPool(d.riskPool);
         setLimitProfile(d.limitProfile);
+        setChannelShareMtd(d.channelShareMtd);
         setPeriods(
           d.periods.map((p) => ({
             ...p,
@@ -387,6 +392,10 @@ export function MerchantPage({ merchantId, onBack, backLabel = "返回列表" }:
           </div>
         ))}
       </section>
+
+      {channelShareMtd ? (
+        <PaymentChannelSharePanel snapshot={channelShareMtd} compactTitle />
+      ) : null}
 
       <div className="merchant-insights-row">
         <section className="panel chart-panel chart-panel--compact">

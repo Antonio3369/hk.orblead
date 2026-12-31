@@ -1586,6 +1586,149 @@ body {
   color: var(--text-secondary);
 }
 
+/* 渠道占比（本月 MTD · 筆數 / 金額橫條） */
+.payment-channel-share-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.payment-channel-share-head {
+  display: none;
+}
+
+.payment-channel-share-row {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.payment-channel-share-row--zero {
+  opacity: 0.5;
+}
+
+.payment-channel-share-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.payment-channel-share-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.payment-channel-share-metric {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.payment-channel-share-metric-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.payment-channel-share-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.payment-channel-share-bar {
+  height: 100%;
+  border-radius: inherit;
+  min-width: 0;
+  transition: width 0.15s ease;
+}
+
+.payment-channel-share-metric--count .payment-channel-share-bar {
+  background: var(--primary-soft, #93c5fd);
+}
+
+.payment-channel-share-metric--amount .payment-channel-share-bar {
+  background: var(--primary, #2563eb);
+}
+
+.payment-channel-share-metric-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  min-width: 4.5rem;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.payment-channel-share-metric-raw {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.payment-channel-share-metric-pct {
+  font-weight: 700;
+  color: var(--text);
+}
+
+@media (min-width: 720px) {
+  .payment-channel-share-head {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr);
+    gap: 10px 14px;
+    padding: 0 12px 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .payment-channel-share-head-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-left: 2.25rem;
+  }
+
+  .payment-channel-share-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .payment-channel-share-metric {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .payment-channel-share-metric-label {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .payment-channel-share-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .payment-channel-share-name {
+    padding-bottom: 2px;
+    border-bottom: 1px dashed rgba(15, 23, 42, 0.08);
+  }
+}
+
 .overseas-share-meta {
   display: block;
   font-size: 0.74rem;

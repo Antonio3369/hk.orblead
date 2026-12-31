@@ -29,6 +29,10 @@ import {
 } from "./mastercardRank.js";
 import { getOverseasCardOverview } from "./overseasCard.js";
 import {
+  getPaymentChannelShareForDashboard,
+  getPaymentChannelShareForMerchant,
+} from "./paymentChannelBreakdown.js";
+import {
   getAutoImportAdminId,
   importKeyMiddleware,
   isYikaOrgReportFilename,
@@ -634,6 +638,7 @@ apiRouter.get("/merchants/:id", (req, res) => {
     riskPool,
     periods,
     limitProfile: getMerchantLimitProfile(id),
+    channelShareMtd: getPaymentChannelShareForMerchant(id),
   });
 });
 
@@ -1295,6 +1300,7 @@ apiRouter.get("/stats/overview", (req, res) => {
     tigerTeam: undefined,
     alertDigest,
     homeInsight,
+    channelShareMtd: getPaymentChannelShareForDashboard(userId, role),
   });
 });
 

@@ -121,7 +121,11 @@ function MerchantInsightTable({
               </td>
               <td data-label="最後交易">{m.lastTxnDate ?? "—"}</td>
               <td className="data-table-actions" data-label="操作">
-                <NeoButton size="xs" onClick={() => onOpenMerchant(m.id)}>
+                <NeoButton
+                  size="xs"
+                  className="neo-button--solid-blue"
+                  onClick={() => onOpenMerchant(m.id)}
+                >
                   查看 →
                 </NeoButton>
               </td>

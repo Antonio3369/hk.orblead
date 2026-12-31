@@ -180,7 +180,11 @@ export function ManagerScopePage({ onOpenSales }: ManagerScopePageProps) {
                       )}
                     </td>
                     <td className="data-table-actions" data-label="操作">
-                      <NeoButton size="xs" onClick={() => onOpenSales(s.id)}>
+                      <NeoButton
+                        size="xs"
+                        className="neo-button--solid-blue"
+                        onClick={() => onOpenSales(s.id)}
+                      >
                         查看 →
                       </NeoButton>
                     </td>

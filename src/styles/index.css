@@ -2087,6 +2087,20 @@ body {
   filter: none;
 }
 
+/* 表格「查看」：純色藍底、無點陣紋理，白字更易讀 */
+.neo-button--solid-blue.neo-button--primary > div {
+  background: var(--primary-hover);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.neo-button--solid-blue.neo-button--primary > div::before {
+  display: none;
+}
+
+.neo-button--solid-blue > div > span {
+  filter: none;
+}
+
 .neo-button > div::before {
   content: "";
   position: absolute;

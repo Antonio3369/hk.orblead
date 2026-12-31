@@ -124,9 +124,11 @@ export function SidebarNav({ items, activeNav, onNavigate, onLogout, onClose }: 
     if (!user) return;
     let stop = false;
     const loadAlerts = () => {
-      api<{ unreadAlerts: number }>("/stats/overview")
+      api<{ alerts: Array<{ acknowledged: number }> }>("/alerts")
         .then((data) => {
-          if (!stop) setUnreadAlerts(data.unreadAlerts ?? 0);
+          if (!stop) {
+            setUnreadAlerts(data.alerts.filter((a) => !a.acknowledged).length);
+          }
         })
         .catch(() => {
           if (!stop) setUnreadAlerts(0);

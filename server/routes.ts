@@ -32,6 +32,7 @@ import {
   getPaymentChannelShareForDashboard,
   getPaymentChannelShareForMerchant,
 } from "./paymentChannelBreakdown.js";
+import { getMerchantTxnOutcomeMtd } from "./merchantTxnOutcomeMtd.js";
 import {
   getAutoImportAdminId,
   importKeyMiddleware,
@@ -639,6 +640,7 @@ apiRouter.get("/merchants/:id", (req, res) => {
     periods,
     limitProfile: getMerchantLimitProfile(id),
     channelShareMtd: getPaymentChannelShareForMerchant(id),
+    txnOutcomeMtd: getMerchantTxnOutcomeMtd(id),
   });
 });
 

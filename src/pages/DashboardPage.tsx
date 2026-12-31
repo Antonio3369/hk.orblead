@@ -28,8 +28,6 @@ import { scrollMainToTop } from "@/utils/mainScroll";
 interface DashboardPageProps {
   onOpenAlerts: () => void;
   onOpenMerchants: (params?: MerchantListSortKey | OpenMerchantsParams) => void;
-  onOpenMerchant?: (id: number) => void;
-  onOpenTigerTeam?: () => void;
   onOpenTigerTeamSales?: (salesUserId: number) => void;
 }
 
@@ -49,8 +47,6 @@ function ChangePill({ value, title }: { value: number | null; title: string }) {
 export function DashboardPage({
   onOpenAlerts,
   onOpenMerchants,
-  onOpenMerchant,
-  onOpenTigerTeam,
   onOpenTigerTeamSales,
 }: DashboardPageProps) {
   const { user } = useAuth();
@@ -194,9 +190,7 @@ export function DashboardPage({
             transactionFailures={overview.transactionFailures}
             onOpenAlerts={onOpenAlerts}
             onOpenMerchants={onOpenMerchants}
-            onOpenMerchant={(id) => onOpenMerchant?.(id)}
             onOpenTigerTeamSales={(id) => onOpenTigerTeamSales?.(id)}
-            onOpenTigerTeam={() => onOpenTigerTeam?.()}
           />
         </>
       ) : isPersonalDashboard ? (

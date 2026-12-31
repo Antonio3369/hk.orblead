@@ -459,8 +459,6 @@ function AppRoutes() {
         <DashboardPage
           onOpenAlerts={() => setView({ type: "alerts" })}
           onOpenMerchants={openMerchants}
-          onOpenMerchant={(id) => openMerchant(id, "dashboard")}
-          onOpenTigerTeam={() => setView({ type: "tigerTeam" })}
           onOpenTigerTeamSales={(salesUserId) => setView({ type: "tigerTeamSales", salesUserId })}
         />
       ) : null}

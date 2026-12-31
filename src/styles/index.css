@@ -2097,10 +2097,6 @@ body {
   display: none;
 }
 
-.neo-button--solid-blue > div > span {
-  filter: none;
-}
-
 .neo-button > div::before {
   content: "";
   position: absolute;
@@ -2128,6 +2124,11 @@ body {
   filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.25));
   color: var(--stone-800);
   white-space: nowrap;
+}
+
+.neo-button--solid-blue.neo-button--primary > div > span {
+  color: #fff;
+  filter: none;
 }
 
 .neo-button:active > div > span {

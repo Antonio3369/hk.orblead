@@ -15,11 +15,14 @@ interface PoolEntry {
   merchantCode: string | null;
   salesUserId: number | null;
   salesName: string;
-  addedByUserId: number;
-  addedByName: string;
-  addedByRole: string;
   addedAt: string;
+  addNote: string | null;
   canRemove: boolean;
+}
+
+function formatPoolAddNote(note: string | null | undefined): string {
+  const text = note?.trim();
+  return text ? text : "—";
 }
 
 interface RiskMerchantPoolPageProps {
@@ -92,7 +95,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
     }
   };
 
-  const colSpan = showSalesColumn ? 7 : 6;
+  const colSpan = showSalesColumn ? 6 : 5;
 
   return (
     <AppShell
@@ -101,11 +104,6 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
     >
       <section className="panel">
         {actionError ? <p className="form-error">{actionError}</p> : null}
-        <p className="panel-desc">
-          由銷售、主管、經理或管理員手動加入；僅<strong>加入者本人</strong>可移出。
-          可見範圍按「誰加的」劃分：銷售僅見自己加的；主管另見團隊銷售所加（主管自己加的不對隊員展示）；
-          經理見管轄範圍內所加；管理員見全部。經理或管理員加入的記錄，下級在<strong>已有商戶查看權</strong>時可見條目本身。
-        </p>
 
         {loading ? (
           <PageLoader block />
@@ -113,7 +111,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
           <div className="empty-state">
             <p>風險商戶池暫無商戶</p>
             <p className="muted" style={{ marginTop: 8, fontSize: "0.85rem" }}>
-              在商戶詳情頁勾選「加入風險商戶池」即可加入
+              在商戶詳情頁點擊「加入風險商戶池」即可加入
             </p>
           </div>
         ) : (
@@ -124,7 +122,7 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
                   <th>商戶編號</th>
                   <th>商戶名稱</th>
                   {showSalesColumn ? <th>歸屬銷售</th> : null}
-                  <th>加入者</th>
+                  <th>移入原因</th>
                   <th>加入時間</th>
                   <th className="data-table-actions" aria-label="操作" />
                 </tr>
@@ -140,7 +138,9 @@ export function RiskMerchantPoolPage({ onOpenMerchant }: RiskMerchantPoolPagePro
                         <strong>{e.merchantName}</strong>
                       </td>
                       {showSalesColumn ? <td data-label="歸屬銷售">{e.salesName}</td> : null}
-                      <td data-label="加入者">{e.addedByName}</td>
+                      <td data-label="移入原因" className="risk-pool-reason-cell">
+                        {formatPoolAddNote(e.addNote)}
+                      </td>
                       <td
                         data-label="加入時間"
                         style={{ color: "var(--text-secondary)", whiteSpace: "nowrap" }}

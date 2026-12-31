@@ -675,13 +675,19 @@ apiRouter.get("/risk-merchant-pool/:merchantId/transactions", (req, res) => {
 });
 
 apiRouter.post("/risk-merchant-pool", (req, res) => {
-  const merchantId = Number((req.body as { merchantId?: number }).merchantId);
+  const body = req.body as { merchantId?: number; note?: unknown };
+  const merchantId = Number(body.merchantId);
   if (!merchantId) {
     res.status(400).json({ error: "缺少 merchantId" });
     return;
   }
   try {
-    const result = addMerchantToRiskPool(req.user!.id, req.user!.role, merchantId);
+    const result = addMerchantToRiskPool(
+      req.user!.id,
+      req.user!.role,
+      merchantId,
+      body.note
+    );
     const status = getRiskPoolStatusForMerchant(req.user!.id, req.user!.role, merchantId);
     res.json({ ...result, riskPool: status });
   } catch (e) {

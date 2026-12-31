@@ -728,7 +728,11 @@ export function MerchantsPage({
                           </>
                         ) : null}
                         <td className="data-table-actions" data-label="操作">
-                          <NeoButton size="xs" onClick={() => onOpenMerchant(m.id)}>
+                          <NeoButton
+                            size="xs"
+                            className="neo-button--solid-blue"
+                            onClick={() => onOpenMerchant(m.id)}
+                          >
                             詳情 →
                           </NeoButton>
                         </td>

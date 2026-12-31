@@ -17,12 +17,16 @@ export type NavKey =
   | "merchantApplications"
   | "crm";
 
+export const MONITORING_NAV_GROUP = "monitoring" as const;
+export type NavGroupId = typeof MONITORING_NAV_GROUP;
+
 export interface NavItem {
   key: NavKey;
   label: string;
-  icon: HomeEntryIconKind | "dashboard" | "admin" | "settings" | "application" | "crm";
+  icon: HomeEntryIconKind | "dashboard" | "admin" | "settings" | "application" | "crm" | "monitoring";
   section: "main" | "footer";
   roles?: UserRole[];
+  group?: NavGroupId;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -33,17 +37,29 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "merchants", label: "商戶列表", icon: "merchants", section: "main" },
   { key: "merchantApplications", label: "商戶申請表", icon: "application", section: "main" },
   { key: "crm", label: "客戶跟進", icon: "crm", section: "main" },
-  { key: "alerts", label: "交易預警", icon: "alerts", section: "main" },
-  { key: "cardFailures", label: "交易失敗", icon: "failures", section: "main" },
-  { key: "riskMerchantPool", label: "風險商戶池", icon: "riskPool", section: "main" },
-  { key: "overseasCards", label: "境外卡交易", icon: "overseasCard", section: "main" },
-  { key: "mastercardRank", label: "萬事達排名", icon: "mastercard", section: "main" },
+  { key: "alerts", label: "交易預警", icon: "alerts", section: "main", group: MONITORING_NAV_GROUP },
+  { key: "cardFailures", label: "交易失敗", icon: "failures", section: "main", group: MONITORING_NAV_GROUP },
+  { key: "riskMerchantPool", label: "風險商戶池", icon: "riskPool", section: "main", group: MONITORING_NAV_GROUP },
+  { key: "overseasCards", label: "境外卡交易", icon: "overseasCard", section: "main", group: MONITORING_NAV_GROUP },
+  { key: "mastercardRank", label: "萬事達排名", icon: "mastercard", section: "main", group: MONITORING_NAV_GROUP },
   { key: "admin", label: "後臺管理", icon: "admin", section: "footer", roles: ["admin"] },
   { key: "userCenter", label: "用戶中心", icon: "settings", section: "footer" },
 ];
 
 export function navItemsForRole(role: UserRole): NavItem[] {
   return NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(role));
+}
+
+export const MONITORING_NAV_KEYS: NavKey[] = [
+  "alerts",
+  "cardFailures",
+  "riskMerchantPool",
+  "overseasCards",
+  "mastercardRank",
+];
+
+export function isMonitoringNavKey(key: NavKey): boolean {
+  return MONITORING_NAV_KEYS.includes(key);
 }
 
 export function merchantsNavLabel(role: UserRole): string {

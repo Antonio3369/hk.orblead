@@ -46,12 +46,12 @@ const INSIGHT_SORT_BUTTONS: { value: MerchantListSortKey; label: string }[] = [
 
 const LIMIT_SORT_KEYS = new Set<SortKey>(["cardLimitPercent", "scanLimitPercent"]);
 
-const VIEW_SORT_DESC: Record<MerchantListSortKey, string> = {
-  lastMonthAmount: "按上月交易額從高到低排列全部商戶。",
-  newSilent: "上月有交易、本月截至昨日無交易的商戶，按上月額排序。",
-  declining: "本月日均較上月日均下跌超過閾值的商戶，按跌幅從大到小。",
-  rising: "本月日均較上月上漲的商戶，按漲幅從大到小。",
-  unreadAlerts: "僅顯示有未跟進預警的商戶；詳細跟進請至「交易預警」。",
+const VIEW_SORT_HINT: Record<MerchantListSortKey, string> = {
+  lastMonthAmount: "全部商戶 · 按上月交易額從高到低",
+  newSilent: "新沉默商戶 · 按上月額排序",
+  declining: "下跌中 · 按跌幅從大到小",
+  rising: "上漲 · 按漲幅從大到小",
+  unreadAlerts: "有未跟進預警 · 跟進明細見「交易預警」",
 };
 
 function matchMerchant(query: string, merchant: MerchantSummary): boolean {
@@ -348,9 +348,10 @@ export function MerchantsPage({
     if (hasInsightView) {
       return `暫無符合「${viewSortHint}」條件的商戶`;
     }
-    return isAdmin
-      ? "暫無商戶數據，請先在「後臺管理」導入支付後台導出檔案"
-      : "暫無商戶數據，請聯繫管理員導入支付後台導出檔案";
+    if (isAdmin) {
+      return "暫無商戶數據，請先在「後臺管理」導入支付後台導出檔案";
+    }
+    return "尚無歸屬商戶";
   }, [search, salesFilter, hasInsightView, viewSortHint, isAdmin]);
 
   const pageTitle = isAdmin
@@ -486,24 +487,26 @@ export function MerchantsPage({
           ) : null}
         </div>
 
-        {monthLabel && (
-          <p className="panel-desc panel-desc-tight">
-            {useInsightToolbar ? (
-              <>
-                列表預設按{selectedMonthColLabel}從高到低；可切換新沉默、下跌中、上漲或預警跟進（仍按實際{rankMonth}
-                與本月截至昨日判斷）。所選月為本月時另顯示日均環比與額度百分比。
-              </>
-            ) : (
-              <>
-                點擊表頭可切換排序（預設按{selectedMonthColLabel}從高到低）。所選月為本月時顯示截至昨日、日均環比及額度
-                使用百分比（達 <strong>75%</strong> 標黃、<strong>90%</strong> 標紅）。
-              </>
-            )}
-          </p>
-        )}
+        {monthLabel ? (
+          <div className="merchant-list-period">
+            <p className="merchant-list-period-title">
+              統計區間：<strong>{selectedMonthColLabel}</strong>
+              {isCurrentMonth ? (
+                <span className="merchant-list-period-note"> · 本月口徑截至昨日</span>
+              ) : (
+                <span className="merchant-list-period-note"> · 對比 {prevMonthColLabel}</span>
+              )}
+            </p>
+            {isCurrentMonth ? (
+              <p className="merchant-list-period-sub muted">
+                本月列表另顯示日均環比與額度使用（75% 標黃、90% 標紅）
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {useInsightToolbar && (
           <>
-            <div className="detail-tabs sales-rank-tabs">
+            <div className="detail-tabs sales-rank-tabs merchant-list-view-tabs">
               {INSIGHT_SORT_BUTTONS.map((btn) => {
                 const count =
                   btn.value === "newSilent"
@@ -528,8 +531,8 @@ export function MerchantsPage({
                 );
               })}
             </div>
-            <p className="panel-desc panel-desc-tight muted" style={{ marginTop: 0 }}>
-              當前：<strong>{viewSortHint}</strong> — {VIEW_SORT_DESC[viewSort]}
+            <p className="merchant-list-view-hint muted">
+              當前視圖：<strong>{viewSortHint}</strong> · {VIEW_SORT_HINT[viewSort]}
             </p>
           </>
         )}

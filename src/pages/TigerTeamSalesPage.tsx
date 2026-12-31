@@ -195,14 +195,6 @@ export function TigerTeamSalesPage({
   );
   const { latest: followUpLatest, refresh: refreshFollowUps } = useFollowUpLatest(followUpItems);
 
-  const sortDesc: Record<MerchantListSortKey, string> = {
-    lastMonthAmount: "按上月交易額從高到低排列全部商戶。",
-    newSilent: "上月有交易、本月截至昨日無交易的商戶，按上月額排序。",
-    declining: "本月日均較上月日均下跌超過閾值的商戶，按跌幅從大到小。",
-    rising: "本月日均較上月上漲的商戶，按漲幅從大到小。",
-    unreadAlerts: "有未跟進預警的商戶；下方可查看預警明細與跟進記錄。",
-  };
-
   return (
     <AppShell
       title={salesName || "銷售詳情"}
@@ -262,9 +254,7 @@ export function TigerTeamSalesPage({
 
           <section className="panel">
             <h2 className="panel-title">名下商戶</h2>
-            <p className="panel-desc panel-desc-tight">
-              默認按<strong>上月交易額</strong>排名。切換按鈕按新沉默、下跌中、上漲或預警跟進查看。
-            </p>
+            <p className="panel-desc panel-desc-tight">切換標籤可調整列表排序維度。</p>
             <div className="detail-tabs sales-rank-tabs">
               {MERCHANT_SORT_BUTTONS.map((btn) => {
                 const count =
@@ -291,7 +281,7 @@ export function TigerTeamSalesPage({
               })}
             </div>
             <p className="panel-desc panel-desc-tight muted" style={{ marginTop: 0 }}>
-              當前：<strong>{sortHint}</strong> — {sortDesc[sort]}
+              排序：<strong>{sortHint}</strong>
             </p>
 
             {sort === "unreadAlerts" ? (

@@ -74,7 +74,7 @@ export function TigerTeamPage({
     >
       <section className="panel">
         <p className="panel-desc panel-desc-tight">
-          默認按<strong>上月交易額</strong>排名。切換下方按鈕，按新沉默、下跌中、上漲或預警跟進重新排序。
+          點擊下方標籤切換排序維度（入口說明見工作台）
         </p>
         <div className="detail-tabs sales-rank-tabs">
           {SORT_BUTTONS.map((btn) => (

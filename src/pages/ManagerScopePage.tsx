@@ -71,9 +71,6 @@ export function ManagerScopePage({ onOpenSales, onOpenMerchant, onOpenMerchants 
 
   const teamSummary = overview?.teamSummary;
   const sortHint = SORT_BUTTONS.find((b) => b.value === sort)?.label ?? "上月交易";
-  const totalUnread = sales.reduce((n, s) => n + s.unreadAlerts, 0);
-  const totalSilent = sales.reduce((n, s) => n + s.newSilentCount, 0);
-
   const subtitle = teamSummary
     ? `${BRAND.companyName} · 管轄 ${teamSummary.salesCount} 人 · ${teamSummary.unreadAlerts} 條未跟進預警${
         teamSummary.salesWithUnread > 0 ? ` · ${teamSummary.salesWithUnread} 人有待處理` : ""
@@ -92,7 +89,7 @@ export function ManagerScopePage({ onOpenSales, onOpenMerchant, onOpenMerchants 
         <div className="panel-intro">
           <h2 className="panel-title">主管與銷售</h2>
           <p className="panel-desc panel-desc-tight">
-            含歸屬主管及其團隊、以及直屬銷售 · 新沉默 {totalSilent} 家 · {totalUnread} 條未跟進預警
+            含歸屬主管及其團隊、以及直屬銷售 · 點擊標籤切換排序
           </p>
         </div>
         <div className="detail-tabs sales-rank-tabs">
@@ -108,7 +105,7 @@ export function ManagerScopePage({ onOpenSales, onOpenMerchant, onOpenMerchants 
           ))}
         </div>
         <p className="panel-desc panel-desc-tight muted" style={{ marginTop: 0 }}>
-          當前排序：<strong>{sortHint}</strong>
+          排序：<strong>{sortHint}</strong>
         </p>
         {loadingSales ? (
           <PageLoader block />

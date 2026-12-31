@@ -71,9 +71,6 @@ export function LeaderTeamPage({ onOpenSales, onOpenMerchant, onOpenMerchants }:
 
   const teamSummary = overview?.teamSummary;
   const sortHint = SORT_BUTTONS.find((b) => b.value === sort)?.label ?? "上月交易";
-  const totalUnread = sales.reduce((n, s) => n + s.unreadAlerts, 0);
-  const totalSilent = sales.reduce((n, s) => n + s.newSilentCount, 0);
-
   const subtitle = teamSummary
     ? `${BRAND.companyName} · ${teamSummary.salesCount} 位銷售 · ${teamSummary.unreadAlerts} 條未跟進預警${
         teamSummary.salesWithUnread > 0 ? ` · ${teamSummary.salesWithUnread} 人有待處理` : ""
@@ -92,7 +89,7 @@ export function LeaderTeamPage({ onOpenSales, onOpenMerchant, onOpenMerchants }:
         <div className="panel-intro">
           <h2 className="panel-title">團隊成員</h2>
           <p className="panel-desc panel-desc-tight">
-            默認按<strong>上月交易額</strong>排名 · 新沉默 {totalSilent} 家 · {totalUnread} 條未跟進預警
+            點擊下方標籤切換排序維度（新沉默 / 下跌 / 上漲 / 預警跟進仍在此列表排序，入口說明見工作台）
           </p>
         </div>
         <div className="detail-tabs sales-rank-tabs">
@@ -108,7 +105,7 @@ export function LeaderTeamPage({ onOpenSales, onOpenMerchant, onOpenMerchants }:
           ))}
         </div>
         <p className="panel-desc panel-desc-tight muted" style={{ marginTop: 0 }}>
-          當前排序：<strong>{sortHint}</strong>
+          排序：<strong>{sortHint}</strong>
         </p>
         {loadingSales ? (
           <PageLoader block />

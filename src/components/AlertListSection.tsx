@@ -161,4 +161,10 @@ export function AlertListSection({
   );
 }
 
-export { countAlertFilterState as countAlertReadState };
+export function countAlertReadState(
+  alerts: Parameters<typeof countAlertFilterState>[0],
+  opts?: Parameters<typeof countAlertFilterState>[1]
+) {
+  const { unfollowed, total } = countAlertFilterState(alerts, opts);
+  return { unfollowed, unread: unfollowed, total };
+}

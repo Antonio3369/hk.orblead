@@ -4,21 +4,17 @@ import {
   formatChangePercent,
   formatHkd,
   type LeaderTeamOverview,
-  type MerchantListSortKey,
   type SalesListSortKey,
   type TigerTeamSalesRow,
 } from "@/api/client";
 import { AppShell } from "@/components/AppShell";
 import { LeaderDashboardPanel } from "@/components/LeaderDashboardPanel";
-import { LeaderTeamRankingsPanel } from "@/components/LeaderTeamRankingsPanel";
 import { PageLoader } from "@/components/PageLoader";
 import { NeoButton } from "@/components/NeoButton";
 import { BRAND } from "@/config/branding";
 
 interface LeaderTeamPageProps {
   onOpenSales: (salesUserId: number) => void;
-  onOpenMerchant: (id: number) => void;
-  onOpenMerchants: (viewSort?: MerchantListSortKey) => void;
 }
 
 const SORT_BUTTONS: { value: SalesListSortKey; label: string }[] = [
@@ -48,7 +44,7 @@ function CountBadge({ count, tone }: { count: number; tone: "rose" | "amber" | "
   return <span className="muted">{count}</span>;
 }
 
-export function LeaderTeamPage({ onOpenSales, onOpenMerchant, onOpenMerchants }: LeaderTeamPageProps) {
+export function LeaderTeamPage({ onOpenSales }: LeaderTeamPageProps) {
   const [overview, setOverview] = useState<LeaderTeamOverview | null>(null);
   const [sales, setSales] = useState<TigerTeamSalesRow[]>([]);
   const [sort, setSort] = useState<SalesListSortKey>("lastMonthAmount");
@@ -195,15 +191,6 @@ export function LeaderTeamPage({ onOpenSales, onOpenMerchant, onOpenMerchants }:
           </div>
         )}
       </section>
-
-      {!loadingOverview && overview?.charts ? (
-        <LeaderTeamRankingsPanel
-          charts={overview.charts}
-          onOpenMerchants={onOpenMerchants}
-          onOpenMerchant={onOpenMerchant}
-          onOpenLeaderTeamSales={onOpenSales}
-        />
-      ) : null}
     </AppShell>
   );
 }

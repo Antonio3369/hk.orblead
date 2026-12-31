@@ -367,16 +367,12 @@ function AppRoutes() {
       {view.type === "leaderTeam" && user.role === "leader" ? (
         <LeaderTeamPage
           onOpenSales={(salesUserId) => setView({ type: "leaderTeamSales", salesUserId })}
-          onOpenMerchant={(id) => openMerchant(id, "leaderTeam")}
-          onOpenMerchants={openMerchants}
         />
       ) : null}
 
       {view.type === "managerScope" && user.role === "manager" ? (
         <ManagerScopePage
           onOpenSales={(salesUserId) => setView({ type: "managerScopeSales", salesUserId })}
-          onOpenMerchant={(id) => openMerchant(id, "managerScope")}
-          onOpenMerchants={openMerchants}
         />
       ) : null}
 
